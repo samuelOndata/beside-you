@@ -2,7 +2,7 @@
 
 # 🧑‍🏫 Beside You
 
-### Your patient tutor, right beside you.
+### Your patient tutor, always by your side.
 
 **Point at anything on your screen, ask out loud, and learn how it works.**
 Beside You sees what you see, explains it in plain words, draws on your screen, and writes the notes for you.
