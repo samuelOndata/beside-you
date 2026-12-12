@@ -1,0 +1,50 @@
+# Dev stack: backend + Ollama. Run the desktop app natively alongside it.
+#   docker compose up --build
+# NVIDIA GPU (Linux, or Windows with Docker Desktop + WSL2):
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+name: beside-you
+
+services:
+  backend:
+    build: ./backend
+    command: uvicorn beside_you.main:app --host 0.0.0.0 --port 8765 --reload --reload-dir /app/src
+    ports:
+      - "127.0.0.1:8765:8765"   # only reachable from your own machine
+    environment:
+      BESIDE_YOU_OLLAMA_URL: ${BESIDE_YOU_OLLAMA_URL:-http://ollama:11434}
+      BESIDE_YOU_OLLAMA_MODEL: qwen3-vl:4b
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # reach a native Ollama if you use one
+    volumes:
+      - ./backend/src:/app/src        # live reload
+      - ./backend/tests:/app/tests
+      - backend-data:/data            # SQLite
+    depends_on:
+      ollama-pull:
+        condition: service_completed_successfully
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama   # models survive restarts
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Pulls the default model once, then exits.
+  ollama-pull:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "qwen3-vl:4b"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+volumes:
+  backend-data:
+  ollama-models:

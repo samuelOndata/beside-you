@@ -1,0 +1,12 @@
+# Adds NVIDIA GPU access to Ollama. Needs the NVIDIA Container Toolkit
+# (Linux) or Docker Desktop with the WSL2 backend and a recent NVIDIA driver (Windows).
+# Not supported on macOS: Docker there cannot use the Apple GPU.
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

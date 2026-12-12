@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/samuelOndata/beside-you/protocol/messages.schema.json",
+  "title": "Beside You WebSocket messages",
+  "version": "0.1.0",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ask"
+    },
+    {
+      "$ref": "#/$defs/cancel"
+    },
+    {
+      "$ref": "#/$defs/answerDelta"
+    },
+    {
+      "$ref": "#/$defs/audioChunk"
+    },
+    {
+      "$ref": "#/$defs/callout"
+    },
+    {
+      "$ref": "#/$defs/note"
+    },
+    {
+      "$ref": "#/$defs/answerDone"
+    },
+    {
+      "$ref": "#/$defs/error"
+    }
+  ],
+  "$defs": {
+    "box": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "w": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "h": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "ask": {
+      "type": "object",
+      "required": [
+        "type",
+        "session_id",
+        "question",
+        "image"
+      ],
+      "properties": {
+        "type": {
+          "const": "ask"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string",
+          "description": "base64 PNG"
+        },
+        "region": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            },
+            "width": {
+              "type": "integer"
+            },
+            "height": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "cancel": {
+      "type": "object",
+      "required": [
+        "type",
+        "session_id"
+      ],
+      "properties": {
+        "type": {
+          "const": "cancel"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      }
+    },
+    "answerDelta": {
+      "type": "object",
+      "required": [
+        "type",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "const": "answer.delta"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "callout": {
+      "type": "object",
+      "required": [
+        "type",
+        "n",
+        "box"
+      ],
+      "properties": {
+        "type": {
+          "const": "callout"
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "box": {
+          "$ref": "#/$defs/box"
+        },
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "note": {
+      "type": "object",
+      "required": [
+        "type",
+        "markdown"
+      ],
+      "properties": {
+        "type": {
+          "const": "note"
+        },
+        "markdown": {
+          "type": "string"
+        }
+      }
+    },
+    "answerDone": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "answer.done"
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "type",
+        "message"
+      ],
+      "properties": {
+        "type": {
+          "const": "error"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "audioChunk": {
+      "type": "object",
+      "required": [
+        "type",
+        "data",
+        "format"
+      ],
+      "properties": {
+        "type": {
+          "const": "audio.chunk"
+        },
+        "data": {
+          "type": "string",
+          "description": "base64 audio"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "wav",
+            "pcm16"
+          ]
+        }
+      }
+    }
+  }
+}
