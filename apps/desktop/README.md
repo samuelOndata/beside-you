@@ -23,14 +23,15 @@ cd src-tauri && cargo test
 ```
 src/
 ├── main.tsx            # one bundle, two windows: ?w=notch and ?w=overlay
-├── notch/Notch.tsx     # the bar at the top: state, typed question, answer, settings
+├── notch/              # the small box: states, typed question, one step at a time, settings card
 ├── overlay/Overlay.tsx # full-screen transparent layer for circling
-└── lib/                # protocol types, WebSocket client, notch state, loop maths
+└── lib/                # protocol types, WebSocket client, notch state, loop maths, talk key
 src-tauri/src/
 ├── main.rs             # windows, hold-to-talk key, Esc, commands
 ├── capture.rs          # the one screenshot, downscaled, memory only
-├── settings.rs         # the small settings file (which key to hold)
+├── settings.rs         # the small settings file (talk key, notch spot, preferences)
+├── layout.rs           # where the notch sits and which spot it snaps to
 └── sidecar.rs          # starts and stops the backend
 ```
 
-The notch and overlay are excluded from screenshots. The overlay lets clicks through except while the key is held. The app **never** sends input events to other applications.
+The notch and overlay are excluded from screenshots. The overlay lets clicks through except while the key is held or a question is typed under a circle. The app **never** sends input events to other applications.

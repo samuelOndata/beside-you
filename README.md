@@ -39,7 +39,7 @@ And it never takes over. **Beside You is strictly advisory: it never clicks, typ
 | | Feature | What it means for you |
 |---|---|---|
 | 🟣 | **A small notch at the top of the screen** | One bar that says what the app is doing in a few words: Listening, Looking, Thinking, step 1 of 3, Done. No windows to manage. |
-| ⌨️ | **Hold to talk** | Hold one key (Ctrl+Shift+Space by default, changeable), ask, let go. Esc stops everything at any time. |
+| ⌨️ | **Hold to talk** | Hold Ctrl+Space (Option+Space on macOS, changeable), ask, let go. Esc stops everything at any time. |
 | ⭕ | **Circle to point** | While holding the key, drag a loop around a button, a chart or a paragraph. The app sees exactly what you mean. |
 | 📸 | **Looks only when you ask** | One screenshot when you let go of the key, plus one after each click in guide mode. Kept in memory only, never written to disk. |
 | 📍 | **Explain in place** | Numbered highlights appear on your real screen, each one spoken in turn. |
@@ -153,7 +153,8 @@ Read more in [docs/architecture.md](docs/architecture.md).
 ## 🗺️ Status
 
 - [x] Notch bar at the top of the screen
-- [x] Hold-to-talk key (Ctrl+Shift+Space by default, changeable), Esc to stop
+- [x] Hold-to-talk key (Ctrl+Space by default, changeable), Esc to stop
+- [x] Movable notch that snaps to a corner, answers shown one step at a time with a green outline on the real screen
 - [x] Circle anything on screen while holding the key
 - [x] One screenshot on release, kept in memory only
 - [x] Typed questions answered by a local model (Ollama + Qwen3-VL)
@@ -207,7 +208,7 @@ npm install
 npm run tauri dev
 ```
 
-The notch appears at the top of your screen. Hold **Ctrl+Shift+Space**, drag a loop around something if you like, let go, type your question and press Enter. Press **Esc** to stop at any time. Change the key from the ⚙ button in the notch.
+The notch appears at the top of your screen. Hold **Ctrl+Space**, drag a loop around something if you like, let go, type your question and press Enter. With no loop, your mouse pointer tells it what "this" means. Press **Esc** to stop at any time. Drag the notch by its grip to move it to another corner, and change the key from its settings (gear) button. If Ctrl+Space already switches your keyboard language, pick another key there.
 
 ### Run the tests
 
