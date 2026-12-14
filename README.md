@@ -41,11 +41,11 @@ And it never takes over. **Beside You is strictly advisory: it never clicks, typ
 | 🟣 | **A small notch at the top of the screen** | One bar that says what the app is doing in a few words: Listening, Looking, Thinking, step 1 of 3, Done. No windows to manage. |
 | 🟢 | **Peek, your helper** | A small green character holding on to the top of the notch. His face shows what is happening, and his eyes follow your mouse. |
 | ✍️ | **Explain what you select** | Select some text in any app and a small tile offers Explain or Ask… right under it. It reads the selection without touching your clipboard, and you can turn it off. |
-| ⌨️ | **Hold to talk** | Hold Ctrl+Space (Option+Space on macOS, changeable), ask, let go. Esc stops everything at any time. |
+| ⌨️ | **Hold to talk** | Hold Ctrl+Space (Option+Space on macOS, changeable), say your question, let go. Your voice is turned into text on your own computer, and you can always type instead. Esc stops everything at any time. |
 | ⭕ | **Circle to point** | While holding the key, drag a loop around a button, a chart or a paragraph. The app sees exactly what you mean. |
 | 📸 | **Looks only when you ask** | One screenshot when you let go of the key, plus one after each click in guide mode. Kept in memory only, never written to disk. |
-| 📍 | **Explain in place** | Numbered highlights appear on your real screen, each one spoken in turn. |
-| 🧑‍🏫 | **Whiteboard** | For ideas that aren't on screen, a panel draws a short lesson in 3 to 6 steps (boxes, arrows, labels, simple formulas) as the voice explains. Pause, Repeat, Simpler. |
+| 📍 | **Explain in place** | Numbered highlights appear on your real screen, each one read aloud in turn with your computer's own voice. |
+| 🧑‍🏫 | **Whiteboard** | For ideas that aren't on screen, a panel draws a short lesson in 3 to 6 steps (boxes, arrows, labels, simple formulas) as the voice explains. Repeat or Simpler at any step. |
 | 🧭 | **Guide mode** | For "how do I…" questions: it rings the next button, says one sentence, waits for *your* click, checks the new screen and moves on, or gently corrects a wrong turn. |
 | 🏠 | **Free and local by default** | Runs on your own machine with no account and no key, and works offline. Bring your own Claude, OpenAI or Gemini key only if you want faster or better answers. |
 
@@ -102,7 +102,7 @@ flowchart LR
     end
 
     subgraph Providers["🔌 Providers"]
-        LOCAL[Ollama · Qwen3-VL<br/>faster-whisper · Piper]
+        LOCAL[Ollama · Qwen3-VL<br/>faster-whisper]
         CLOUD[Claude · OpenAI · Gemini<br/>optional, your key]
     end
 
@@ -122,7 +122,7 @@ flowchart LR
 | Backend | [`backend`](backend) | FastAPI server and WebSocket |
 | Reasoning | [`backend/src/beside_you/reasoning`](backend/src/beside_you/reasoning) | The answer format and the instructions sent to the model |
 | Vision | [`backend/src/beside_you/vision`](backend/src/beside_you/vision) | Prepares the screenshot and marks the user's circle |
-| Voice | [`backend/src/beside_you/voice`](backend/src/beside_you/voice) | Speech-to-text and text-to-speech |
+| Voice | [`backend/src/beside_you/voice`](backend/src/beside_you/voice) | Speech-to-text (answers are read aloud by the operating system's own voices) |
 | Providers | [`backend/src/beside_you/providers`](backend/src/beside_you/providers) | Local and cloud model adapters |
 | Grounding eval | [`backend/evals/grounding`](backend/evals/grounding) | Measures how well a model picks the mode and points at the right thing |
 | Protocol | [`protocol`](protocol) | Message contract between desktop and backend |
@@ -137,7 +137,7 @@ Read more in [docs/architecture.md](docs/architecture.md).
 | Interface | React + TypeScript (Vite), SVG for highlights and the whiteboard | MIT |
 | Backend | Python, FastAPI, WebSockets | MIT |
 | Local vision model | Ollama running Qwen3-VL (2B, 4B or 8B) | MIT / Apache-2.0 |
-| Speech | faster-whisper in, Piper out (as a separate process) | MIT / GPL-3.0 |
+| Speech | faster-whisper in, the system's built-in voices out | MIT |
 | Cloud models (optional) | Claude, OpenAI or Gemini with your own key | Paid per use, to the provider |
 
 ---
@@ -162,8 +162,8 @@ Read more in [docs/architecture.md](docs/architecture.md).
 - [x] One screenshot on release, kept in memory only
 - [x] Typed questions answered by a local model (Ollama + Qwen3-VL)
 - [x] Explain / Ask tile on selected text (Windows)
-- [ ] Voice in and out (faster-whisper, Piper)
-- [ ] Numbered highlights on the screen and the whiteboard
+- [x] Spoken questions (faster-whisper, on your computer) and answers read aloud
+- [x] Numbered highlights on the screen, and the whiteboard
 - [ ] Guide mode: ring the next button, wait for your click, check, go on
 - [ ] Bring your own Claude, OpenAI or Gemini key, and a first-run setup
 - [ ] Installers for Windows and macOS
@@ -203,7 +203,7 @@ ollama pull qwen3-vl:4b-instruct
 # 3. Set up the backend once (the desktop app starts it for you)
 cd backend
 python -m venv .venv
-.venv/Scripts/pip install -e ".[dev]"     # macOS/Linux: .venv/bin/pip
+.venv/Scripts/pip install -e ".[dev,voice]"     # macOS/Linux: .venv/bin/pip
 cd ..
 
 # 4. Start the desktop app
@@ -258,7 +258,6 @@ Two golden rules for every contribution:
 ## 📄 License
 
 Licensed under the [Apache License 2.0](LICENSE).
-Piper (GPL) runs as a separate process and is never linked into Beside You; each bundled voice's own licence is checked before it ships.
 
 <div align="center">
 

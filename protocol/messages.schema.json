@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/samuelOndata/beside-you/protocol/messages.schema.json",
   "title": "Beside You WebSocket messages",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "oneOf": [
     {
       "$ref": "#/$defs/ask"
@@ -15,6 +15,9 @@
     },
     {
       "$ref": "#/$defs/state"
+    },
+    {
+      "$ref": "#/$defs/heard"
     },
     {
       "$ref": "#/$defs/answer"
@@ -147,8 +150,8 @@
         },
         "question": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
+          "maxLength": 4000,
+          "description": "The typed question. May be empty when `audio` is sent; then it carries any extra context, such as selected text."
         },
         "image": {
           "type": "string",
@@ -194,6 +197,13 @@
           ],
           "minItems": 2,
           "maxItems": 2
+        },
+        "audio": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "base64 16-bit PCM WAV recorded while the talk key was held. Transcribed on this machine and echoed back as `heard`."
         }
       }
     },
@@ -325,6 +335,35 @@
           "const": "pong"
         }
       }
+    },
+    "heard": {
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "const": "heard"
+        },
+        "id": {
+          "type": "string",
+          "description": "Chosen by the app for each question; echoed in every reply."
+        },
+        "text": {
+          "type": "string",
+          "description": "What was understood from the recording. Empty when nothing was said; no answer follows then."
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Spoken language code, e.g. en or fr, when known"
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

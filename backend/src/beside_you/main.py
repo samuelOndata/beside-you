@@ -1,8 +1,11 @@
 """FastAPI entry point: health check and the WebSocket the desktop app talks to.
 
 One question at a time per connection. A new `ask` or a `cancel` stops the one in flight,
-which is how Esc stops everything. Nothing is written to disk: the screenshot lives only in
-memory for the length of the answer.
+which is how Esc stops everything. Nothing is written to disk: the screenshot and any
+recording live only in memory for the length of the answer.
+
+A question can be typed (`question`) or spoken (`audio`, a WAV recorded while the talk key
+was held). Spoken questions are transcribed here first and echoed back as `heard`.
 """
 
 from __future__ import annotations
@@ -10,18 +13,20 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable
+import threading
+from collections.abc import AsyncIterator, Callable
 from typing import Any, Protocol
 
 import httpx
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from beside_you import __version__
 from beside_you.config import settings
 from beside_you.providers.base import VisionRequest
 from beside_you.reasoning.answer import Answer, AnswerParseError
 from beside_you.vision.markup import BadImage, prepare_screenshot
+from beside_you.voice.stt import VoiceUnavailable, transcriber
 
 log = logging.getLogger("beside_you")
 
@@ -38,17 +43,32 @@ def default_provider() -> AnswerProvider:
     return OllamaVision()
 
 
-app = FastAPI(title="Beside You", version=__version__)
+@contextlib.asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    if settings.whisper_warm_up:
+        threading.Thread(target=app.state.transcriber.warm_up, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="Beside You", version=__version__, lifespan=lifespan)
 app.state.provider_factory = default_provider  # tests swap this out
+app.state.transcriber = transcriber
 
 
 class Ask(BaseModel):
     type: str = "ask"
     id: str
-    question: str = Field(min_length=1, max_length=2000)
+    question: str = Field(default="", max_length=4000)
     image: str
     loop: list[tuple[float, float]] | None = None
     pointer: tuple[float, float] | None = None
+    audio: str | None = Field(default=None, max_length=8_000_000)  # base64 WAV, about 60 s max
+
+    @model_validator(mode="after")
+    def _needs_words(self) -> Ask:
+        if not self.question.strip() and not self.audio:
+            raise ValueError("ask something, by typing or speaking")
+        return self
 
 
 def friendly_error(exc: BaseException, model: str) -> str:
@@ -62,6 +82,8 @@ def friendly_error(exc: BaseException, model: str) -> str:
         return "I got muddled reading the screen. Could you ask again?"
     if isinstance(exc, BadImage):
         return "I couldn't read the screenshot. Please try again."
+    if isinstance(exc, VoiceUnavailable):
+        return str(exc)
     return f"Something went wrong: {exc}"
 
 
@@ -74,12 +96,27 @@ def answer_payload(ask_id: str, answer: Answer) -> dict[str, Any]:
     }
 
 
+def spoken_question(context: str, heard: str) -> str:
+    """Join what was said with any context the app sent along (e.g. selected text)."""
+    context, heard = context.strip(), heard.strip()
+    return f"{context}\n\n{heard}" if context else heard
+
+
 async def handle_ask(socket: WebSocket, ask: Ask, provider: AnswerProvider) -> None:
-    await socket.send_json({"type": "state", "id": ask.id, "state": "thinking"})
     try:
+        question = ask.question.strip()
+        if ask.audio:
+            heard = await app.state.transcriber.transcribe(ask.audio)
+            await socket.send_json(
+                {"type": "heard", "id": ask.id, "text": heard.text, "language": heard.language}
+            )
+            if not heard.text:
+                return  # nothing was said: the app asks the user to type instead
+            question = spoken_question(question, heard.text)
+        await socket.send_json({"type": "state", "id": ask.id, "state": "thinking"})
         png = await asyncio.to_thread(prepare_screenshot, ask.image, ask.loop)
         request = VisionRequest(
-            image_png=png, question=ask.question, circled=bool(ask.loop), pointer=ask.pointer
+            image_png=png, question=question, circled=bool(ask.loop), pointer=ask.pointer
         )
         answer = await provider.answer(request)
     except asyncio.CancelledError:

@@ -219,3 +219,44 @@ html[data-window="tile"] #root { padding: 8px; }
 .tile .primary { padding: 6px 12px; font-size: 13px; border-radius: 9px; }
 .tile .text-link { font-size: 13px; }
 .helper.quote { font-style: italic; border-left: 3px solid var(--accent); padding-left: 10px; }
+
+/* ---------- Numbered marks on the real screen ---------- */
+
+.guide-ring .mark-badge {
+  position: absolute; left: -13px; top: -13px; width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--guide-stroke); color: #fff;
+  font: 600 13px/1 Inter, system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.guide-ring.faint { border-style: dashed; opacity: 0.55; animation: none; box-shadow: none; }
+.guide-ring.faint .mark-badge { background: #fff; color: var(--guide-stroke); border: 2px solid var(--guide-stroke); }
+
+/* ---------- Whiteboard ---------- */
+
+.whiteboard { position: absolute; padding: 12px 14px 14px; border-radius: 16px; animation: wb-in 220ms ease-out; }
+.whiteboard .wb-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+.overlay .whiteboard svg { position: static; inset: auto; display: block; width: 100%; height: auto; aspect-ratio: 1; overflow: visible; }
+.whiteboard .wb-empty { margin: 6px 0 0; }
+.wb-shape rect, .wb-shape ellipse, .wb-shape line { fill: none; stroke: var(--muted); stroke-width: 0.7; stroke-linecap: round; opacity: 0.7; }
+.wb-shape text { fill: var(--muted); font: 500 4px Inter, system-ui, sans-serif; }
+.wb-shape text.small { font-size: 3.2px; }
+.wb-shape text.formula { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; font-style: italic; font-size: 5px; }
+.wb-shape.current rect, .wb-shape.current ellipse, .wb-shape.current line {
+  stroke: var(--accent); stroke-width: 1; opacity: 1;
+  stroke-dasharray: 1; stroke-dashoffset: 1; animation: wb-draw 700ms ease-out forwards;
+}
+.wb-shape.current text { fill: var(--text); animation: wb-fade 500ms 250ms ease-out both; }
+.wb-arrowhead { fill: var(--muted); opacity: 0.7; }
+.wb-arrowhead-on { fill: var(--accent); }
+@keyframes wb-draw { to { stroke-dashoffset: 0; } }
+@keyframes wb-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wb-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Answer extras ---------- */
+
+.you-asked { margin: 0 0 4px; font-size: 12px; color: var(--muted); font-style: italic; }
+.helper.notice { color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-shape.current rect, .wb-shape.current ellipse, .wb-shape.current line { animation: none; stroke-dashoffset: 0; }
+  .wb-shape.current text, .whiteboard { animation: none; }
+}

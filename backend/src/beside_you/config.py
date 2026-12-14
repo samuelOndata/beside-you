@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     vision_provider: str = "ollama"
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3-vl:4b-instruct"
+    # faster-whisper model for spoken questions: tiny, base, small... "base" is quick on a laptop CPU.
+    whisper_model: str = "base"
+    # Load the speech model at start-up so the first spoken question is not slow.
+    whisper_warm_up: bool = True
 
 
 settings = Settings()

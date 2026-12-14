@@ -17,6 +17,11 @@ import {
   reduce,
   statusText,
   composeQuestion,
+  marks,
+  board,
+  simplerQuestion,
+  type Board,
+  type Mark,
   type NotchState,
 } from "../lib/notchState";
 import { keycaps } from "../lib/hotkey";
@@ -24,6 +29,7 @@ import { AlertIcon, CheckIcon, EyeIcon, GearIcon, GripIcon, LoopIcon, ThinkingDo
 import { SettingsPopover, type SettingsView } from "./SettingsPopover";
 import { Peek } from "./Peek";
 import { moodFor, type Flash } from "../lib/peek";
+import { speak, stopSpeaking } from "../lib/speech";
 
 type Capture = { image: string; pointer: Point | null };
 
@@ -32,6 +38,8 @@ export type OverlayView = {
   phase: NotchState["phase"];
   loop: Point[] | null;
   box: Box | null;
+  marks: Mark[];
+  board: Board | null;
 };
 
 const DEFAULT_SETTINGS: SettingsView = {
@@ -41,6 +49,7 @@ const DEFAULT_SETTINGS: SettingsView = {
   tip_seen: true,
   read_aloud: true,
   selection_tile: true,
+  voice_input: true,
 };
 
 export function Notch() {
@@ -95,6 +104,7 @@ export function Notch() {
     const unlisten = [
       listen<{ state: string }>("hotkey", ({ payload }) => {
         if (payload.state === "pressed") {
+          stopSpeaking();
           cancelInFlight();
           setQuestion("");
           setShowSettings(false);
@@ -106,7 +116,9 @@ export function Notch() {
       listen<{ loop: Point[] | null }>("loop", ({ payload }) => dispatch({ type: "loop", loop: payload.loop })),
       listen<{ question: string }>("overlay-question", ({ payload }) => send(payload.question)),
       listen("escape", () => stop()),
+      listen<string>("mic-error", ({ payload }) => console.warn("microphone:", payload)),
       listen<{ text: string; explain: boolean }>("selection", ({ payload }) => {
+        stopSpeaking();
         cancelInFlight();
         setQuestion("");
         setShowSettings(false);
@@ -120,12 +132,44 @@ export function Notch() {
     return () => unlisten.forEach((p) => void p.then((off) => off()));
   }, []);
 
-  // Take the one screenshot when the key is released.
+  // Take the one screenshot when the key is released, and pick up what was said meanwhile.
+  // A spoken question goes straight to the backend; otherwise the user types.
   useEffect(() => {
     if (state.phase !== "looking") return;
-    invoke<Capture>("capture_screen")
-      .then(({ image, pointer }) => dispatch({ type: "captured", image, pointer }))
+    const fromTile = !!stateRef.current.selection;
+    Promise.all([
+      invoke<Capture>("capture_screen"),
+      fromTile ? Promise.resolve(null) : invoke<string | null>("take_recording").catch(() => null),
+    ])
+      .then(([{ image, pointer }, audio]) => {
+        const current = stateRef.current;
+        let voiceAskId: string | undefined;
+        if (audio && current.connected) {
+          const id = crypto.randomUUID();
+          const sent = client.current?.send({
+            type: "ask",
+            id,
+            question: "",
+            image,
+            audio,
+            loop: current.loop,
+            pointer: current.loop ? null : pointer,
+          });
+          if (sent) voiceAskId = id;
+        }
+        dispatch({ type: "captured", image, pointer, voiceAskId });
+      })
       .catch((e) => dispatch({ type: "captureFailed", message: String(e) }));
+  }, [state.phase]);
+
+  // Read each step aloud as it comes up.
+  const step0 = currentStep(state);
+  useEffect(() => {
+    if (state.phase !== "answer" || !step0 || !settings.read_aloud) return;
+    speak(step0.say, state.language);
+  }, [state.phase, state.answer?.id, state.step, settings.read_aloud]);
+  useEffect(() => {
+    if (state.phase !== "answer") stopSpeaking();
   }, [state.phase]);
 
   // Without a circle, the question is typed here; with one, under the circle (overlay).
@@ -150,10 +194,10 @@ export function Notch() {
   // Tell the overlay what to draw; put it away when there is nothing to show.
   const box = currentBox(state);
   useEffect(() => {
-    const view: OverlayView = { phase: state.phase, loop: state.loop, box };
+    const view: OverlayView = { phase: state.phase, loop: state.loop, box, marks: marks(state), board: board(state) };
     void emit("overlay-view", view);
     if (state.phase === "idle" && !dragging.current) void invoke("hide_overlay").catch(() => {});
-  }, [state.phase, state.loop, box?.x, box?.y, box?.w, box?.h]);
+  }, [state.phase, state.loop, state.answer?.id, state.step, box?.x, box?.y, box?.w, box?.h]);
 
   // Keep the window the size of its content, in its spot.
   useLayoutEffect(() => {
@@ -192,6 +236,8 @@ export function Notch() {
 
   function stop() {
     if (stateRef.current.phase !== "idle") flashMood("hiding", 700);
+    stopSpeaking();
+    void invoke("discard_recording").catch(() => {});
     cancelInFlight();
     void emit("overlay-clear");
     setQuestion("");
@@ -211,7 +257,24 @@ export function Notch() {
       loop: current.loop,
       pointer: current.loop ? null : current.pointer,
     });
-    if (sent) dispatch({ type: "submit", askId });
+    if (sent) dispatch({ type: "submit", askId, asked: text.trim() || q });
+  }
+
+  // Ask the same thing again, more simply, about the same screenshot.
+  function simpler() {
+    const current = stateRef.current;
+    if (current.phase !== "answer" || !current.image || !current.asked) return;
+    stopSpeaking();
+    const askId = crypto.randomUUID();
+    const sent = client.current?.send({
+      type: "ask",
+      id: askId,
+      question: simplerQuestion(composeQuestion(current, current.asked)),
+      image: current.image,
+      loop: current.loop,
+      pointer: current.loop ? null : current.pointer,
+    });
+    if (sent) dispatch({ type: "submit", askId, asked: current.asked });
   }
 
   // Drag by the grip. The OS moves the window; when it stops moving we snap it to a spot.
@@ -274,6 +337,7 @@ export function Notch() {
                 <span className="spacer" />
                 <EscChip onClick={stop} />
               </div>
+              {state.step === 0 && state.asked && <p className="you-asked">You asked: “{state.asked}”</p>}
               <p className="main-line">{step.say}</p>
               {helperText(state) && <p className="helper">{helperText(state)}</p>}
               {state.showAll && (
@@ -291,7 +355,18 @@ export function Notch() {
                 </button>
                 {state.answer.steps.length > 1 && (
                   <button className="text-link" onClick={() => dispatch({ type: "toggleAll" })}>
-                    {state.showAll ? "Hide steps" : "Show all steps"}
+                    {state.showAll ? "Hide steps" : "Show all"}
+                  </button>
+                )}
+                <span className="spacer" style={{ flex: 1 }} />
+                {settings.read_aloud && (
+                  <button className="text-link" title="Say it again" onClick={() => speak(step.say, state.language)}>
+                    Repeat
+                  </button>
+                )}
+                {state.asked && state.image && (
+                  <button className="text-link" title="Explain it more simply" onClick={simpler}>
+                    Simpler
                   </button>
                 )}
               </div>
@@ -323,6 +398,7 @@ export function Notch() {
                   Ask
                 </button>
               </form>
+              {state.notice && <p className="helper notice">{state.notice}</p>}
               {state.selection ? (
                 <p className="helper quote">“{state.selection.length > 160 ? `${state.selection.slice(0, 160)}…` : state.selection}”</p>
               ) : (
@@ -355,7 +431,7 @@ export function Notch() {
           <button className="grip" title="Drag to move" aria-label="Drag to move" onMouseDown={startDrag}>
             <GripIcon />
           </button>
-          <PillState state={state} hotkey={settings.hotkey} />
+          <PillState state={state} hotkey={settings.hotkey} voice={settings.voice_input} />
           {busy ? (
             <EscChip onClick={stop} />
           ) : (
@@ -418,8 +494,8 @@ function EscChip({ onClick }: { onClick: () => void }) {
   );
 }
 
-function PillState({ state, hotkey }: { state: NotchState; hotkey: string }) {
-  const label = <span className="label">{statusText(state)}</span>;
+function PillState({ state, hotkey, voice }: { state: NotchState; hotkey: string; voice: boolean }) {
+  const label = <span className="label">{statusText(state, voice)}</span>;
   switch (state.phase) {
     case "idle":
       if (!state.connected) {

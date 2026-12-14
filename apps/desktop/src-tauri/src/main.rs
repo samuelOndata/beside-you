@@ -10,6 +10,7 @@ mod capture;
 mod layout;
 mod selection;
 mod settings;
+mod voice;
 mod sidecar;
 
 use layout::Rect;
@@ -42,6 +43,7 @@ struct AppState {
     settings: Mutex<Settings>,
     inner: Mutex<Inner>,
     backend: Mutex<Option<Child>>,
+    recorder: Mutex<voice::Recorder>,
 }
 
 #[derive(Clone, Serialize)]
@@ -57,6 +59,7 @@ struct SettingsView {
     tip_seen: bool,
     read_aloud: bool,
     selection_tile: bool,
+    voice_input: bool,
 }
 
 impl SettingsView {
@@ -68,6 +71,7 @@ impl SettingsView {
             tip_seen: s.tip_seen,
             read_aloud: s.read_aloud,
             selection_tile: s.selection_tile,
+            voice_input: s.voice_input,
         }
     }
 }
@@ -181,6 +185,12 @@ fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, pressed: bool) {
             if let Err(e) = start_holding(app) {
                 eprintln!("could not start circling: {e}");
             }
+            if state.settings.lock().unwrap().voice_input {
+                if let Err(e) = state.recorder.lock().unwrap().start() {
+                    eprintln!("could not start listening: {e}");
+                    let _ = app.emit_to("notch", "mic-error", e);
+                }
+            }
             let _ = app.emit("hotkey", HotkeyEvent { state: "pressed" });
         }
     } else {
@@ -238,6 +248,7 @@ fn set_preferences(
     tip_seen: Option<bool>,
     read_aloud: Option<bool>,
     selection_tile: Option<bool>,
+    voice_input: Option<bool>,
 ) -> Result<SettingsView, String> {
     let mut settings = state.settings.lock().unwrap();
     if let Some(v) = tip_seen {
@@ -249,8 +260,24 @@ fn set_preferences(
     if let Some(v) = selection_tile {
         settings.selection_tile = v;
     }
+    if let Some(v) = voice_input {
+        settings.voice_input = v;
+    }
     save(&state, &settings)?;
     Ok(SettingsView::of(&settings))
+}
+
+/// What was said while the key was held, as a base64 WAV, or nothing for a silent tap.
+#[tauri::command]
+async fn take_recording(state: State<'_, AppState>) -> Result<Option<String>, String> {
+    let wav = state.recorder.lock().unwrap().finish();
+    Ok(wav.map(|bytes| capture::to_base64(&bytes)))
+}
+
+/// Drop a recording that will not be used (Esc).
+#[tauri::command]
+fn discard_recording(state: State<AppState>) {
+    state.recorder.lock().unwrap().discard();
 }
 
 /// Take the one screenshot of the monitor the user was looking at. Base64 PNG, memory only.
@@ -540,6 +567,7 @@ fn main() {
                 settings: Mutex::new(settings),
                 inner: Mutex::new(Inner::default()),
                 backend: Mutex::new(None),
+                recorder: Mutex::new(voice::Recorder::default()),
             });
 
             let exe_dir = std::env::current_exe()?.parent().map(PathBuf::from).unwrap_or_default();
@@ -562,6 +590,8 @@ fn main() {
             set_hotkey,
             set_preferences,
             capture_screen,
+            take_recording,
+            discard_recording,
             set_escape,
             hide_overlay,
             overlay_interactive,

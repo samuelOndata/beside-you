@@ -2,7 +2,7 @@
 
 The contract between the desktop app and the backend. One WebSocket at `ws://127.0.0.1:8765/ws`, JSON messages, each with a `type` field.
 
-The source of truth is [`messages.schema.json`](messages.schema.json) (version 0.3.0). The backend tests check every message they see against it. TypeScript types live in `apps/desktop/src/lib/protocol.ts`.
+The source of truth is [`messages.schema.json`](messages.schema.json) (version 0.4.0). The backend tests check every message they see against it. TypeScript types live in `apps/desktop/src/lib/protocol.ts`.
 
 All boxes are fractions (0 to 1) of the screenshot: `{x, y, w, h}`.
 
@@ -10,7 +10,7 @@ All boxes are fractions (0 to 1) of the screenshot: `{x, y, w, h}`.
 
 | `type` | Payload |
 |---|---|
-| `ask` | `id`, `question`, `image` (base64 PNG), `loop` (optional: the user's circle as `[x, y]` points), `pointer` (optional: the mouse pointer `[x, y]`) |
+| `ask` | `id`, `question`, `image` (base64 PNG), `loop` (optional: the user's circle as `[x, y]` points), `pointer` (optional: the mouse pointer `[x, y]`), `audio` (optional: base64 WAV of a spoken question; `question` may then be empty) |
 | `cancel` | `id`: stop that question (Esc) |
 | `ping` | — |
 
@@ -18,6 +18,7 @@ All boxes are fractions (0 to 1) of the screenshot: `{x, y, w, h}`.
 
 | `type` | Payload |
 |---|---|
+| `heard` | `id`, `text` (the spoken question as understood, empty if nothing was said), `language` |
 | `state` | `id`, `state`: `thinking` |
 | `answer` | `id`, `mode` (`explain`, `whiteboard` or `guide`), `steps`: each has `say` plus `highlight`, `target` (boxes) or `draw` (shapes on a 0-100 grid) |
 | `cancelled` | `id` |

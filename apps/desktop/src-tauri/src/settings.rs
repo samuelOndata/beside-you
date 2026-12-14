@@ -24,6 +24,8 @@ pub struct Settings {
     pub read_aloud: bool,
     /// Show the small Explain / Ask tile when text is selected in another app.
     pub selection_tile: bool,
+    /// Listen while the talk key is held, so questions can be spoken.
+    pub voice_input: bool,
 }
 
 impl Default for Settings {
@@ -34,6 +36,7 @@ impl Default for Settings {
             tip_seen: false,
             read_aloud: true,
             selection_tile: true,
+            voice_input: true,
         }
     }
 }
@@ -95,7 +98,7 @@ mod tests {
         let settings = Settings::load(&temp_file("missing"));
         assert_eq!(settings, Settings::default());
         assert_eq!(settings.notch_corner, "top-center");
-        assert!(settings.read_aloud && !settings.tip_seen && settings.selection_tile);
+        assert!(settings.read_aloud && !settings.tip_seen && settings.selection_tile && settings.voice_input);
     }
 
     #[test]
@@ -107,6 +110,7 @@ mod tests {
             tip_seen: true,
             read_aloud: false,
             selection_tile: false,
+            voice_input: false,
         };
         settings.save(&path).unwrap();
         assert_eq!(Settings::load(&path), settings);

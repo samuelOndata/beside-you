@@ -6,7 +6,7 @@ Python FastAPI server that turns a screenshot and a question into an answer. The
 
 ```bash
 python -m venv .venv
-.venv/Scripts/pip install -e ".[dev]"   # macOS/Linux: .venv/bin/pip
+.venv/Scripts/pip install -e ".[dev,voice]" # macOS/Linux: .venv/bin/pip
 .venv/Scripts/beside-you-backend        # serves on ws://127.0.0.1:8765/ws
 .venv/Scripts/python -m pytest
 ```
@@ -30,7 +30,7 @@ src/beside_you/
 ├── evaluation.py  # Scoring used by evals/grounding
 ├── reasoning/     # 💡 the answer format and the prompt
 ├── vision/        # 👁️ prepares the screenshot, marks the user's circle
-├── voice/         # 🗣️ faster-whisper STT, Piper TTS (separate process)
+├── voice/         # 🗣️ faster-whisper speech-to-text
 └── providers/     # 🔌 Ollama / Claude / OpenAI / Gemini adapters
 evals/grounding/   # how well a model picks the mode and points at the right thing
 scripts/ask.py     # ask the running backend from a terminal

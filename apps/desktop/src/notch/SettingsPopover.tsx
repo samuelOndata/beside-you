@@ -11,6 +11,7 @@ export type SettingsView = {
   tip_seen: boolean;
   read_aloud: boolean;
   selection_tile: boolean;
+  voice_input: boolean;
 };
 
 type Props = {
@@ -62,6 +63,26 @@ export function SettingsPopover({ settings, onChange, error, onError, onClose }:
     return () => window.removeEventListener("keydown", onKey, true);
   }, [recording]);
 
+  function Toggle({ label, on, field }: { label: string; on: boolean; field: string }) {
+    return (
+      <div className="row">
+        <span>{label}</span>
+        <span className="spacer" />
+        <button
+          className="toggle"
+          role="switch"
+          aria-checked={on}
+          aria-label={label}
+          onClick={() =>
+            void invoke<SettingsView>("set_preferences", { [field]: !on })
+              .then(onChange)
+              .catch((e) => onError(String(e)))
+          }
+        />
+      </div>
+    );
+  }
+
   return (
     <section className="card popover" aria-label="Settings">
       <div>
@@ -106,34 +127,12 @@ export function SettingsPopover({ settings, onChange, error, onError, onClose }:
 
       <hr className="divider" />
 
-      <div className="row">
-        <span>Explain / Ask tile on selected text</span>
-        <span className="spacer" />
-        <button
-          className="toggle"
-          role="switch"
-          aria-checked={settings.selection_tile}
-          aria-label="Explain / Ask tile on selected text"
-          onClick={() =>
-            void invoke<SettingsView>("set_preferences", { selectionTile: !settings.selection_tile })
-              .then(onChange)
-              .catch((e) => onError(String(e)))
-          }
-        />
-      </div>
+      <Toggle label="Explain / Ask tile on selected text" on={settings.selection_tile} field="selectionTile" />
 
-      <div className="row disabled" title="Voice questions are coming soon">
-        <span>Type instead of speaking</span>
-        <span className="spacer" />
-        <button className="toggle" role="switch" aria-checked="true" disabled />
-      </div>
-      <div className="row disabled" title="Spoken answers are coming soon">
-        <span>Read answers aloud</span>
-        <span className="spacer" />
-        <button className="toggle" role="switch" aria-checked={settings.read_aloud} disabled />
-      </div>
+      <Toggle label="Listen while I hold the key" on={settings.voice_input} field="voiceInput" />
+      <Toggle label="Read answers aloud" on={settings.read_aloud} field="readAloud" />
       <p className="sub" style={{ margin: 0 }}>
-        Voice is coming soon. For now, you type your question.
+        Your voice is turned into text on this computer. If nothing is said, you can type instead.
       </p>
 
       <hr className="divider" />

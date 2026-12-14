@@ -1,6 +1,7 @@
 // The transparent layer over the whole screen. While the talk key is held it catches the mouse
-// so the user can draw a loop. Afterwards it only draws: the loop, the green outline on the
-// real thing to look at or click, and the snap spots while the notch is dragged. Clicks pass
+// so the user can draw a loop. Afterwards it only draws: the loop, numbered green outlines on
+// the real things to look at or click, the whiteboard, and the snap spots while the notch is
+// dragged. Clicks pass
 // straight through to the user's apps, except while they type a question under their circle.
 import { useEffect, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
@@ -9,6 +10,13 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Point } from "../lib/protocol";
 import { addPoint, bounds, svgPath, toFractions } from "../lib/loop";
 import type { OverlayView } from "../notch/Notch";
+import { Whiteboard } from "./Whiteboard";
+
+/** Where the whiteboard sits: right of centre, as large as fits comfortably. */
+function boardRect(W: number, H: number) {
+  const size = Math.round(Math.max(260, Math.min(460, H * 0.6, W * 0.4)));
+  return { left: W - size - 48, top: Math.max(24, Math.round((H - size - 44) / 2)), width: size };
+}
 
 const INPUT_RED = "#E5484D";
 const NOTCH_WINDOW_PADDING = 10; // transparent room around the notch box, see styles.css
@@ -16,7 +24,7 @@ const NOTCH_WINDOW_PADDING = 10; // transparent room around the notch box, see s
 export function Overlay() {
   const [holding, setHolding] = useState(false);
   const [points, setPoints] = useState<Point[]>([]);
-  const [view, setView] = useState<OverlayView>({ phase: "idle", loop: null, box: null });
+  const [view, setView] = useState<OverlayView>({ phase: "idle", loop: null, box: null, marks: [], board: null });
   const [spots, setSpots] = useState<[number, number, number, number][]>([]);
   const [question, setQuestion] = useState("");
   const drawing = useRef(false);
@@ -53,9 +61,22 @@ export function Overlay() {
     return () => unlisten.forEach((p) => void p.then((off) => off()));
   }, []);
 
-  // During an answer, Peek looks at the green outline.
+  // During an answer, Peek looks at the green outline, or at the whiteboard.
+  const lookBox = view.box
+    ? view.box
+    : view.board
+      ? (() => {
+          const r = boardRect(window.innerWidth, window.innerHeight);
+          return {
+            x: r.left / window.innerWidth,
+            y: r.top / window.innerHeight,
+            w: r.width / window.innerWidth,
+            h: (r.width + 44) / window.innerHeight,
+          };
+        })()
+      : null;
   useEffect(() => {
-    const b = view.box;
+    const b = lookBox;
     if (!b) {
       void emit("look-at", null);
       return;
@@ -67,7 +88,7 @@ export function Overlay() {
         emit("look-at", { x: pos.x + (b.x + b.w / 2) * size.width, y: pos.y + (b.y + b.h / 2) * size.height }),
       )
       .catch(() => {});
-  }, [view.box?.x, view.box?.y, view.box?.w, view.box?.h]);
+  }, [lookBox?.x, lookBox?.y, lookBox?.w, lookBox?.h]);
 
   // With a circle, the question box opens right under it and takes the keyboard.
   const askHere = view.phase === "typing" && !!view.loop;
@@ -112,18 +133,22 @@ export function Overlay() {
         />
       </svg>
 
-      {view.box && (
+      {view.marks.map((m) => (
         <div
-          key={`${view.box.x}-${view.box.y}`}
-          className="guide-ring"
+          key={`${m.n}-${m.box.x}-${m.box.y}-${m.current}`}
+          className={`guide-ring${m.current ? "" : " faint"}`}
           style={{
-            left: view.box.x * W - 4,
-            top: view.box.y * H - 4,
-            width: view.box.w * W + 8,
-            height: view.box.h * H + 8,
+            left: m.box.x * W - 4,
+            top: m.box.y * H - 4,
+            width: m.box.w * W + 8,
+            height: m.box.h * H + 8,
           }}
-        />
-      )}
+        >
+          <span className="mark-badge">{m.n}</span>
+        </div>
+      ))}
+
+      {view.board && <Whiteboard board={view.board} style={boardRect(W, H)} />}
 
       {spots.map(([x, y, w, h], i) => (
         <div

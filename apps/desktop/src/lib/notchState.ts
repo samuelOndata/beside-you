@@ -1,9 +1,10 @@
 // What the notch is doing, as a pure reducer so it can be tested without a window.
 //
 // idle → (hold key) pointing → (release) looking → typing → (Enter) thinking → answer
+// A spoken question skips typing: looking → thinking, and the backend says what it heard.
 // In the answer, the user moves one step at a time. Esc from anywhere goes back to idle.
 // Errors show a message until Esc or the next question.
-import type { AnswerMessage, Box, Point, ServerMessage, Step } from "./protocol";
+import type { AnswerMessage, Box, Point, ServerMessage, Shape, Step } from "./protocol";
 
 export type Phase = "idle" | "pointing" | "looking" | "typing" | "thinking" | "answer" | "error";
 
@@ -18,6 +19,12 @@ export type NotchState = {
   /** Ask straight away once the screenshot is in (the tile's Explain button). */
   autoExplain: boolean;
   askId: string | null;
+  /** The question as asked (typed, or heard from the recording), for "You asked" and Simpler. */
+  asked: string | null;
+  /** Language the user spoke, when known, so answers are read in a matching voice. */
+  language: string | null;
+  /** A quiet note in the typing box, e.g. when nothing was heard. */
+  notice: string | null;
   answer: AnswerMessage | null;
   step: number;
   showAll: boolean;
@@ -29,9 +36,9 @@ export type Action =
   | { type: "released" }
   | { type: "selected"; text: string; explain: boolean }
   | { type: "loop"; loop: Point[] | null }
-  | { type: "captured"; image: string; pointer: Point | null }
+  | { type: "captured"; image: string; pointer: Point | null; voiceAskId?: string }
   | { type: "captureFailed"; message: string }
-  | { type: "submit"; askId: string }
+  | { type: "submit"; askId: string; asked: string }
   | { type: "server"; message: ServerMessage }
   | { type: "connected"; connected: boolean }
   | { type: "next" }
@@ -47,6 +54,9 @@ export const initialState: NotchState = {
   selection: null,
   autoExplain: false,
   askId: null,
+  asked: null,
+  language: null,
+  notice: null,
   answer: null,
   step: 0,
   showAll: false,
@@ -73,16 +83,26 @@ export function reduce(state: NotchState, action: Action): NotchState {
       return { ...state, loop: action.loop };
     case "captured":
       if (state.phase !== "looking") return state;
+      if (action.voiceAskId) {
+        return { ...state, image: action.image, pointer: action.pointer, phase: "thinking", askId: action.voiceAskId };
+      }
       return { ...state, image: action.image, pointer: action.pointer, phase: "typing" };
     case "captureFailed":
       return { ...state, phase: "error", error: action.message };
     case "submit":
-      if (state.phase !== "typing" || !state.image) return state;
-      return { ...state, phase: "thinking", askId: action.askId };
+      if ((state.phase !== "typing" && state.phase !== "answer") || !state.image) return state;
+      return { ...state, phase: "thinking", askId: action.askId, asked: action.asked, notice: null };
     case "server": {
       const m = action.message;
       if (!("id" in m) || m.id !== state.askId) return state; // stale reply
-      if (m.type === "answer") return { ...state, phase: "answer", answer: m, step: 0, showAll: false, image: null };
+      if (m.type === "heard") {
+        if (!m.text.trim()) {
+          return { ...state, phase: "typing", askId: null, notice: "I didn't catch that. Type your question instead." };
+        }
+        return { ...state, asked: m.text, language: m.language ?? null };
+      }
+      // The screenshot is kept (in memory) until the answer is closed, for "Simpler".
+      if (m.type === "answer") return { ...state, phase: "answer", answer: m, step: 0, showAll: false };
       if (m.type === "error") return { ...state, phase: "error", error: m.message, image: null };
       return state;
     }
@@ -104,12 +124,12 @@ export function reduce(state: NotchState, action: Action): NotchState {
 }
 
 /** The few words the collapsed notch shows for each phase. */
-export function statusText(state: NotchState): string {
+export function statusText(state: NotchState, voice = true): string {
   switch (state.phase) {
     case "idle":
       return state.connected ? "to ask" : "Starting up…";
     case "pointing":
-      return "Circle something, then let go";
+      return voice ? "Speak, or circle something, then let go" : "Circle something, then let go";
     case "looking":
       return "Looking";
     case "typing":
@@ -141,8 +161,45 @@ export function helperText(state: NotchState): string | null {
   const step = currentStep(state);
   if (!step || !state.answer) return null;
   if (step.target) return "I've outlined it in green. Click it when you're ready.";
-  if (step.highlight) return "I've outlined it in green on your screen.";
+  if (step.highlight) return `Look at number ${state.step + 1} on your screen.`;
+  if (state.answer.mode === "whiteboard") return "I'm drawing it on the board.";
   return null;
+}
+
+/** A numbered mark on the real screen. */
+export type Mark = { n: number; box: Box; current: boolean };
+
+/**
+ * The numbered outlines to draw. Explaining shows every highlight at once, numbered, with the
+ * current one stronger; guiding shows only the next control to click.
+ */
+export function marks(state: NotchState): Mark[] {
+  if (state.phase !== "answer" || !state.answer) return [];
+  const steps = state.answer.steps;
+  if (state.answer.mode === "guide") {
+    const box = steps[state.step]?.target ?? steps[state.step]?.highlight;
+    return box ? [{ n: state.step + 1, box, current: true }] : [];
+  }
+  return steps.flatMap((s, i) => {
+    const box = s.highlight ?? s.target;
+    return box ? [{ n: i + 1, box, current: i === state.step }] : [];
+  });
+}
+
+/** The whiteboard so far: the shapes of every step up to the current one. */
+export type Board = { layers: Shape[][]; step: number };
+
+export function board(state: NotchState): Board | null {
+  if (state.phase !== "answer" || !state.answer) return null;
+  const steps = state.answer.steps;
+  const hasDrawing = steps.some((s) => (s.draw?.length ?? 0) > 0);
+  if (state.answer.mode !== "whiteboard" && !hasDrawing) return null;
+  return { layers: steps.slice(0, state.step + 1).map((s) => s.draw ?? []), step: state.step };
+}
+
+/** The follow-up question behind the Simpler button. */
+export function simplerQuestion(asked: string): string {
+  return `Explain that again more simply, in fewer and shorter steps, for a beginner: ${asked}`;
 }
 
 export function isLastStep(state: NotchState): boolean {

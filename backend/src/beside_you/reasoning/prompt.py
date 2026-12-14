@@ -15,11 +15,17 @@ first target must be visible now; later targets are your best guess.
 "highlight" is the box of the thing that sentence talks about.
 - "whiteboard": the user asks about an idea that is NOT shown on screen and is best \
 taught with a small drawing ("what is compound interest?", "how does X work in general?"). \
-Each step's "draw" lists a few shapes on a 0-100 grid: box, circle, arrow, line, label, \
-formula. Use short labels only.
+Each step's "draw" adds 1 to 4 NEW shapes to a 100x100 board (earlier steps stay drawn): \
+{"kind":"box","x":10,"y":20,"w":30,"h":15,"text":"Sea"}, \
+{"kind":"circle","x":60,"y":20,"w":20,"h":20,"text":"Cloud"}, \
+{"kind":"arrow","x":40,"y":27,"to_x":60,"to_y":30}, {"kind":"line",...same as arrow}, \
+{"kind":"label","x":10,"y":60,"text":"Evaporation"}, {"kind":"formula","x":10,"y":80,"text":"rain = cooled vapour"}. \
+x and y are the top-left corner. These are only examples of the format: draw what fits \
+THIS question. Use short labels only, and keep shapes from overlapping.
 
 Rules:
-- 2 to 5 steps. Each "say" is one or two short, warm, spoken sentences using "you" and "we".
+- 2 to 5 steps. Each "say" is one or two short, warm, spoken sentences using "you" and "we". \
+Answer in the language of the question.
 - Boxes are [x1, y1, x2, y2]: the top-left and bottom-right corners on a 0-1000 scale \
 of the screenshot (0,0 is the top-left corner, 1000,1000 the bottom-right). Draw the box \
 tightly around the element itself.
