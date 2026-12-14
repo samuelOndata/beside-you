@@ -4,18 +4,18 @@
 
 ### Your patient tutor, always by your side.
 
-**Point at anything on your screen, ask out loud, and learn how it works.**
-Beside You sees what you see, explains it in plain words, draws on your screen, and writes the notes for you.
+**Hold one key, point at anything on your screen, ask, and learn how it works.**
+Beside You looks at your screen only when you ask, answers out loud, and shows you: it highlights things in place, draws a short lesson on a whiteboard, or guides you through software one click at a time while you do the clicking.
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)](#-roadmap)
+[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)](#-status)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS-lightgrey.svg)](#-getting-started)
 [![Built with Tauri](https://img.shields.io/badge/desktop-Tauri%20%2B%20React-24C8DB.svg)](https://tauri.app)
 [![Backend: FastAPI](https://img.shields.io/badge/backend-FastAPI-009688.svg)](https://fastapi.tiangolo.com)
 [![Local-first](https://img.shields.io/badge/AI-local--first-8A2BE2.svg)](#-privacy-first-by-design)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-[Features](#-features) · [How it works](#-how-it-works) · [Architecture](#-architecture) · [Roadmap](#-roadmap) · [Getting started](#-getting-started) · [Docker](#-develop-with-docker) · [Contributing](#-contributing)
+[Features](#-features) · [How it works](#-how-it-works) · [Architecture](#-architecture) · [Status](#-status) · [Getting started](#-getting-started) · [Contributing](#-contributing)
 
 </div>
 
@@ -24,13 +24,13 @@ Beside You sees what you see, explains it in plain words, draws on your screen, 
 ## ✨ Why Beside You?
 
 Most AI assistants answer with a wall of text. Learning doesn't work that way.
-When a friend teaches you, they **look at your screen**, **point at things**, **talk you through it**, and maybe **jot down a few notes**.
+When a friend teaches you, they **look at your screen**, **point at things** and **talk you through it**, a step at a time.
 
-Beside You does exactly that, for any tool or any subject:
+Beside You does that, for any tool or any subject:
 
-> *"What does this button do?"* · *"Why is this formula wrong?"* · *"Explain this chart to me like I'm new to this."*
+> *"What does this button do?"* · *"Why is this formula wrong?"* · *"How do I add a column here?"* · *"What is compound interest?"*
 
-And it never takes over. **Beside You is strictly advisory: it never clicks, types or acts for you.** It helps you understand, so you can do it yourself.
+And it never takes over. **Beside You is strictly advisory: it never clicks, types or acts for you, not even in guide mode.** It helps you understand, so you can do it yourself.
 
 ---
 
@@ -38,23 +38,16 @@ And it never takes over. **Beside You is strictly advisory: it never clicks, typ
 
 | | Feature | What it means for you |
 |---|---|---|
-| 📸 | **Hotkey region capture** | Press a shortcut, drag a box around what confuses you. Nothing is captured until you ask. |
-| 🎙️ | **Ask by voice or text** | Push-to-talk or type. Follow-up questions keep the context. |
-| 🔊 | **Streamed spoken answers** | Hear the explanation as it's generated, no waiting for a full paragraph. |
-| 📍 | **Numbered on-screen callouts** | Clean SVG markers point at the exact buttons, cells or lines being explained. |
-| 📝 | **Running notes** | Key ideas are written down as you go. Export them to Markdown anytime. |
-| 🔒 | **Local by default** | Runs free on your own machine. Bring your own API key only if you want to. |
+| 🟣 | **A small notch at the top of the screen** | One bar that says what the app is doing in a few words: Listening, Looking, Thinking, step 1 of 3, Done. No windows to manage. |
+| ⌨️ | **Hold to talk** | Hold one key (Ctrl+Shift+Space by default, changeable), ask, let go. Esc stops everything at any time. |
+| ⭕ | **Circle to point** | While holding the key, drag a loop around a button, a chart or a paragraph. The app sees exactly what you mean. |
+| 📸 | **Looks only when you ask** | One screenshot when you let go of the key, plus one after each click in guide mode. Kept in memory only, never written to disk. |
+| 📍 | **Explain in place** | Numbered highlights appear on your real screen, each one spoken in turn. |
+| 🧑‍🏫 | **Whiteboard** | For ideas that aren't on screen, a panel draws a short lesson in 3 to 6 steps (boxes, arrows, labels, simple formulas) as the voice explains. Pause, Repeat, Simpler. |
+| 🧭 | **Guide mode** | For "how do I…" questions: it rings the next button, says one sentence, waits for *your* click, checks the new screen and moves on, or gently corrects a wrong turn. |
+| 🏠 | **Free and local by default** | Runs on your own machine with no account and no key, and works offline. Bring your own Claude, OpenAI or Gemini key only if you want faster or better answers. |
 
-<details>
-<summary><b>Coming after the MVP</b></summary>
-
-- 🧭 Generated diagrams and concept maps
-- ✋ Interrupt the voice mid-sentence ("barge-in")
-- 📚 Session library to revisit what you learned
-- ❓ Comprehension check questions
-- 🐧 Linux support
-
-</details>
+You never pick a mode: the model chooses explain, whiteboard or guide from your question and your screen.
 
 ---
 
@@ -67,109 +60,129 @@ sequenceDiagram
     participant D as 🖥️ Desktop app
     participant B as 🧠 Backend
     participant M as 🤖 Vision model
-    You->>D: Hotkey + select a region
-    You->>D: "What does this do?" (voice or text)
-    D->>B: Screenshot + question (WebSocket)
-    B->>M: Image + question + context
-    M-->>B: Explanation + element positions
-    B-->>D: Streamed text, audio, callouts, notes
-    D-->>You: 🔊 Speaks · 📍 Points · 📝 Writes notes
+    You->>D: Hold the key, ask, optionally circle something
+    You->>D: Let go
+    D->>D: One screenshot (memory only)
+    D->>B: Screenshot + question + circle (WebSocket)
+    B->>M: Image with the circle marked + question
+    M-->>B: Mode (explain · whiteboard · guide) + steps
+    B-->>D: Steps: what to say, where to point, what to draw
+    D-->>You: 🔊 Speaks · 📍 Highlights · 🧑‍🏫 Draws · 🧭 Guides
 ```
+
+1. **Hold the key.** The notch slides down and listens.
+2. **Point, if you want.** Drag a loop around anything; it stays on screen so you see what the app will look at.
+3. **Let go.** The notch says *Looking*. This is the only moment the screen is seen.
+4. **Thinking.** The model reads the screenshot and your question and picks how to answer.
+5. **You act, the app follows.** In guide mode it waits for your click, takes a new screenshot and checks the result.
+6. **Done.** Hold the key again for a follow-up. After a short idle time the notch tucks itself away and nothing is kept.
 
 ---
 
 ## 🏗️ Architecture
 
-Beside You is a **Tauri desktop shell** talking to a **local Python backend** over WebSockets. Every AI piece sits behind a provider interface, so local and cloud models are interchangeable.
+Two processes on your machine: a **Tauri desktop shell** that owns the notch, the hotkey, the transparent overlay and the whiteboard, and a **Python backend** started by the app that does speech and model calls. They talk over one WebSocket. Only the model router ever talks to a cloud provider, and only when you add a key.
 
 ```mermaid
 flowchart LR
-    subgraph Desktop["🖥️ Desktop app · Tauri + React/TS"]
-        CAP[📸 Capture<br/>hotkey + region]
-        ASK[🎙️ Ask panel<br/>text / push-to-talk]
-        OVL[📍 Overlay<br/>SVG callouts]
-        NOTE[📝 Notes panel<br/>Markdown export]
-        PLAY[🔊 Audio player]
+    subgraph Desktop["🖥️ Desktop app · Tauri 2 + React/TS"]
+        NOTCH[🟣 Notch<br/>state, typed question, answer]
+        KEY[⌨️ Hold-to-talk key<br/>Esc to stop]
+        OVL[⭕ Overlay<br/>circling, highlights]
+        CAP[📸 One screenshot<br/>memory only]
     end
 
     subgraph Backend["🧠 Backend · Python FastAPI"]
-        WS{{WebSocket gateway}}
-        VIS[👁️ Vision<br/>screen understanding]
-        RSN[💡 Reasoning<br/>teaching planner]
-        VOX[🗣️ Voice<br/>STT + TTS]
-        NBK[📓 Notebook]
-        SES[🗂️ Sessions<br/>SQLite]
+        WS{{WebSocket}}
+        VIS[👁️ Vision<br/>marks the circle]
+        RSN[💡 Reasoning<br/>one answer format]
+        VOX[🗣️ Voice<br/>speech in and out]
     end
 
     subgraph Providers["🔌 Providers"]
-        LOCAL[Ollama · Qwen3-VL 4B<br/>faster-whisper · Piper]
+        LOCAL[Ollama · Qwen3-VL<br/>faster-whisper · Piper]
         CLOUD[Claude · OpenAI · Gemini<br/>optional, your key]
     end
 
-    CAP & ASK --> WS
-    WS --> RSN
-    RSN --> VIS
-    RSN --> NBK
-    RSN --> VOX
-    RSN --> SES
-    VIS & RSN & VOX -.-> LOCAL
-    VIS & RSN -.-> CLOUD
-    WS --> OVL & NOTE & PLAY
+    KEY --> OVL --> CAP --> WS
+    NOTCH <--> WS
+    WS --> VIS --> RSN
+    RSN -.-> LOCAL
+    RSN -.-> CLOUD
+    VOX -.-> LOCAL
 ```
+
+**One answer format.** Every model adapter returns the same JSON: a `mode` and 1 to 6 `steps`. Each step has `say` (one or two spoken sentences) plus a `highlight` box, a `target` box (the next control to click) or `draw` shapes. Boxes are fractions (0 to 1) of the screenshot, so they survive downscaling and high-DPI screens.
 
 | Module | Folder | Role |
 |---|---|---|
-| Desktop app | [`apps/desktop`](apps/desktop) | Capture, ask, overlay, notes, playback |
-| Backend | [`backend`](backend) | FastAPI server and WebSocket gateway |
-| Vision | [`backend/src/beside_you/vision`](backend/src/beside_you/vision) | Turn a screenshot + question into grounded observations |
-| Reasoning | [`backend/src/beside_you/reasoning`](backend/src/beside_you/reasoning) | Plan the explanation: words, callouts, notes |
+| Desktop app | [`apps/desktop`](apps/desktop) | Notch, hotkey, overlay, screenshot, settings |
+| Backend | [`backend`](backend) | FastAPI server and WebSocket |
+| Reasoning | [`backend/src/beside_you/reasoning`](backend/src/beside_you/reasoning) | The answer format and the instructions sent to the model |
+| Vision | [`backend/src/beside_you/vision`](backend/src/beside_you/vision) | Prepares the screenshot and marks the user's circle |
 | Voice | [`backend/src/beside_you/voice`](backend/src/beside_you/voice) | Speech-to-text and text-to-speech |
-| Notebook | [`backend/src/beside_you/notebook`](backend/src/beside_you/notebook) | Running notes and Markdown export |
-| Sessions | [`backend/src/beside_you/sessions`](backend/src/beside_you/sessions) | Conversation context and history in SQLite |
 | Providers | [`backend/src/beside_you/providers`](backend/src/beside_you/providers) | Local and cloud model adapters |
 | Protocol | [`protocol`](protocol) | Message contract between desktop and backend |
-| Docs | [`docs`](docs) | Architecture notes and decisions |
 
 Read more in [docs/architecture.md](docs/architecture.md).
+
+### Built with
+
+| Layer | Technology | Licence |
+|---|---|---|
+| Desktop shell | Tauri 2 (Rust), global-shortcut plugin, xcap for capture | MIT / Apache-2.0 |
+| Interface | React + TypeScript (Vite), SVG for highlights and the whiteboard | MIT |
+| Backend | Python, FastAPI, WebSockets | MIT |
+| Local vision model | Ollama running Qwen3-VL (2B, 4B or 8B) | MIT / Apache-2.0 |
+| Speech | faster-whisper in, Piper out (as a separate process) | MIT / GPL-3.0 |
+| Cloud models (optional) | Claude, OpenAI or Gemini with your own key | Paid per use, to the provider |
 
 ---
 
 ## 🔒 Privacy first, by design
 
-- 📸 **Nothing is captured** until you press the hotkey, and only the region you select.
-- 🏠 **Local models by default.** Your screen and voice never leave your computer unless you choose a cloud provider.
+- 📸 **Looks only when you ask.** No continuous screen watching. Screenshots stay in memory and are dropped when the answer ends.
+- 🏠 **Local models by default.** Your screen and voice never leave your computer unless you choose a cloud provider, and the notch shows clearly when one is active.
+- 🗂️ **Nothing is saved** after an answer ends: no history, no session files. Follow-ups remember the last few turns until you're idle for a few minutes.
 - 🔑 **API keys live in your OS keychain**, never in plain-text config files.
 - 🙅 **No telemetry.**
 
 ---
 
-## 🗺️ Roadmap
+## 🗺️ Status
 
-| Milestone | Goal | Status |
-|---|---|---|
-| **M0** · Grounding spike | Prove a small local vision model can point at the right UI element | 🔜 Next |
-| **M1** · Skeleton loop | Hotkey capture → text question → text answer, end to end | ⏳ Planned |
-| **M2** · Voice | Push-to-talk with faster-whisper, streamed Piper speech | ⏳ Planned |
-| **M3** · Callouts | Numbered SVG callouts drawn over the captured region | ⏳ Planned |
-| **M4** · Notes | Running notes panel with Markdown export | ⏳ Planned |
-| **M5** · Alpha | Installers for Windows and macOS on GitHub Releases | ⏳ Planned |
-
-- [x] Project scaffold
-- [ ] M0 grounding spike
-- [ ] First alpha release
+- [ ] Notch bar at the top of the screen
+- [ ] Hold-to-talk key (Ctrl+Shift+Space by default, changeable), Esc to stop
+- [ ] Circle anything on screen while holding the key
+- [ ] One screenshot on release, kept in memory only
+- [ ] Typed questions answered by a local model (Ollama + Qwen3-VL)
+- [ ] Voice in and out (faster-whisper, Piper)
+- [ ] Numbered highlights on the screen and the whiteboard
+- [ ] Guide mode: ring the next button, wait for your click, check, go on
+- [ ] Bring your own Claude, OpenAI or Gemini key, and a first-run setup
+- [ ] Installers for Windows and macOS
 
 ---
 
 ## 🚀 Getting started
 
-> ⚠️ Beside You is in **pre-alpha**. The code below is a skeleton; there is no installer yet. Once M5 ships, you'll be able to download it from [Releases](https://github.com/samuelOndata/beside-you/releases).
+> ⚠️ Beside You is in **pre-alpha**: there is no installer yet. Once the first release ships, you'll be able to download it from [Releases](https://github.com/samuelOndata/beside-you/releases).
+
+### Hardware for the free local model
+
+| Your machine | Local model | Experience |
+|---|---|---|
+| 16 GB RAM, no usable GPU | Qwen3-VL 2B | Works, but answers can take 20 s or more |
+| 6 to 8 GB GPU, or Apple Silicon with 16 GB | Qwen3-VL 4B | Good reading of screens and UI text |
+| 12 to 16 GB GPU, or Apple Silicon with 24 GB+ | Qwen3-VL 8B | Best local quality |
+| Any machine with internet | Your Claude, OpenAI or Gemini key | Fastest and best, you pay the provider |
 
 ### Prerequisites
 
 - [Node.js](https://nodejs.org) 20+
-- [Rust](https://www.rust-lang.org/tools/install) (for Tauri) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS
-- [Python](https://www.python.org) 3.11+ and [uv](https://docs.astral.sh/uv/) (or pip)
-- [Ollama](https://ollama.com) for free local models
+- [Rust](https://www.rust-lang.org/tools/install) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS
+- [Python](https://www.python.org) 3.11+
+- [Ollama](https://ollama.com) for the free local model
 
 ### Run it from source
 
@@ -183,9 +196,9 @@ ollama pull qwen3-vl:4b
 
 # 3. Start the backend
 cd backend
-uv sync            # or: pip install -e ".[dev]"
-uv run beside-you-backend
-# → http://127.0.0.1:8765/health
+python -m venv .venv
+.venv/Scripts/pip install -e ".[dev]"     # macOS/Linux: .venv/bin/pip
+.venv/Scripts/beside-you-backend          # → http://127.0.0.1:8765/health
 
 # 4. In another terminal, start the desktop app
 cd apps/desktop
@@ -193,34 +206,26 @@ npm install
 npm run tauri dev
 ```
 
-### 🐳 Develop with Docker
-
-Docker runs the **backend and Ollama** for development. The **desktop app always runs natively**, because it needs your screen, global hotkeys and microphone.
+### Run the tests
 
 ```bash
-# Backend + Ollama (pulls qwen3-vl:4b on first run, live-reloads backend code)
-docker compose up --build
-# → http://127.0.0.1:8765/health
+cd backend && .venv/Scripts/python -m pytest
+```
 
-# Run backend tests in the container
-docker compose run --rm backend pytest
+### 🐳 Backend and Ollama in Docker
 
-# Then, natively, in another terminal
-cd apps/desktop && npm install && npm run tauri dev
+Docker can run the **backend and Ollama** for development. The **desktop app always runs natively**, because it needs your screen, global hotkeys and microphone. 
+```bash
+docker compose up --build                 # pulls qwen3-vl:4b on first run
+docker compose run --rm backend pytest    # backend tests in the container
 ```
 
 | Your machine | Recommendation |
 |---|---|
 | **Windows + NVIDIA GPU** | Docker Desktop with the WSL2 backend, then `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build` |
 | **Linux + NVIDIA GPU** | Install the NVIDIA Container Toolkit, then use the same GPU command |
-| **macOS** | Docker can't use the Apple GPU, so Ollama in Docker is CPU-only and slow. Install [Ollama](https://ollama.com) natively, then run only the backend: `BESIDE_YOU_OLLAMA_URL=http://host.docker.internal:11434 docker compose up --build --no-deps backend` |
+| **macOS** | Docker can't use the Apple GPU. Install [Ollama](https://ollama.com) natively, then run only the backend: `BESIDE_YOU_OLLAMA_URL=http://host.docker.internal:11434 docker compose up --build --no-deps backend` |
 | **No GPU** | Works on CPU, but answers will be slow with a vision model |
-
-> 💡 On Windows, keep the repo on a fast disk. Live reload across the Windows/WSL file boundary can be slow; if it is, clone the repo inside WSL instead.
-
-### Optional: use a cloud model
-
-Open **Settings → Provider**, choose Claude, OpenAI or Gemini, and paste your API key. It's stored in your OS keychain.
 
 ---
 
@@ -235,14 +240,14 @@ Beside You is open source and contributions are very welcome, from bug reports t
 Two golden rules for every contribution:
 
 - **Advisory only.** Beside You explains and points. It never clicks, types or acts on the user's behalf.
-- **Privacy first.** No new data leaves the device without the user's explicit choice.
+- **Privacy first.** No data leaves the device without the user's explicit choice, and nothing is stored after an answer ends.
 
 ---
 
 ## 📄 License
 
 Licensed under the [Apache License 2.0](LICENSE).
-Piper (GPL) is used as a separate process and is not linked into Beside You.
+Piper (GPL) runs as a separate process and is never linked into Beside You; each bundled voice's own licence is checked before it ships.
 
 <div align="center">
 
