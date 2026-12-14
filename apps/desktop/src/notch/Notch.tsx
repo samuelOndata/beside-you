@@ -55,21 +55,26 @@ export function Notch() {
   stateRef.current = state;
   const [flash, setFlash] = useState<Flash>(null);
   const flashTimer = useRef<number | undefined>(undefined);
-  // Where Peek looks, in screen CSS pixels: the mouse, or the green outline during an answer.
+  // Where Peek looks, in physical screen pixels: the mouse, or the green outline during an
+  // answer. `origin` is where this window sits, so he can tell where his own eyes are.
   const [pointer, setPointer] = useState<[number, number] | null>(null);
   const [lookTarget, setLookTarget] = useState<[number, number] | null>(null);
+  const [origin, setOrigin] = useState<[number, number]>([0, 0]);
 
   useEffect(() => {
-    const onMove = (e: MouseEvent) => setPointer([window.screenX + e.clientX, window.screenY + e.clientY]);
-    window.addEventListener("mousemove", onMove);
+    const win = getCurrentWindow();
+    const updateOrigin = () =>
+      void win
+        .outerPosition()
+        .then((p) => setOrigin([p.x, p.y]))
+        .catch(() => {});
+    updateOrigin();
     const unlisten = [
-      listen<{ x: number; y: number }>("pointer-move", ({ payload }) => setPointer([payload.x, payload.y])),
+      listen<{ x: number; y: number }>("cursor", ({ payload }) => setPointer([payload.x, payload.y])),
       listen<{ x: number; y: number } | null>("look-at", ({ payload }) => setLookTarget(payload ? [payload.x, payload.y] : null)),
+      win.onMoved(({ payload }) => setOrigin([payload.x, payload.y])),
     ];
-    return () => {
-      window.removeEventListener("mousemove", onMove);
-      unlisten.forEach((p) => void p.then((off) => off()));
-    };
+    return () => unlisten.forEach((p) => void p.then((off) => off()));
   }, []);
 
   // Backend connection.
@@ -238,7 +243,7 @@ export function Notch() {
     <div ref={root} className="notch-root" data-corner={settings.notch_corner}>
       <div className="perch">
         <div className="peek-seat">
-          <Peek mood={mood} target={peekTarget} />
+          <Peek mood={mood} target={peekTarget} origin={origin} />
         </div>
       {expanded ? (
         <section className="card box" aria-live="polite">

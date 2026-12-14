@@ -74,6 +74,31 @@ struct Capture {
     pointer: Option<(f64, f64)>,
 }
 
+#[derive(Clone, Copy, PartialEq, Serialize)]
+struct Cursor {
+    /// Mouse pointer in physical screen pixels.
+    x: f64,
+    y: f64,
+}
+
+/// Tell the notch where the mouse is, about 25 times a second and only when it moved, so
+/// Peek's eyes can follow it anywhere on the screen. Reading the pointer position does not
+/// touch other apps.
+fn stream_cursor(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut last: Option<Cursor> = None;
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            let Ok(p) = app.cursor_position() else { continue };
+            let now = Cursor { x: p.x.round(), y: p.y.round() };
+            if last != Some(now) {
+                last = Some(now);
+                let _ = app.emit_to("notch", "cursor", now);
+            }
+        }
+    });
+}
+
 #[derive(Clone, Serialize)]
 struct SnapSpots {
     /// Spots in the overlay's logical pixels: x, y, w, h.
@@ -397,6 +422,7 @@ fn main() {
             window(&handle, "overlay")?.set_ignore_cursor_events(true)?;
             fit_notch(handle.clone(), handle.state::<AppState>(), 260.0, 44.0)?;
             window(&handle, "notch")?.show()?;
+            stream_cursor(handle.clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

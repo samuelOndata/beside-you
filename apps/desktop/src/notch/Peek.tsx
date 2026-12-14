@@ -23,11 +23,13 @@ const EYES: [number, number][] = [
 
 type Props = {
   mood: Mood;
-  /** Point to look at, in screen CSS pixels, or null to look ahead. */
+  /** Point to look at, in physical screen pixels, or null to look ahead. */
   target: [number, number] | null;
+  /** Top-left of this window, in physical screen pixels. */
+  origin: [number, number];
 };
 
-export function Peek({ mood, target }: Props) {
+export function Peek({ mood, target, origin }: Props) {
   const ref = useRef<SVGSVGElement>(null);
   const [look, setLook] = useState<[number, number]>([0, 0]);
 
@@ -39,16 +41,16 @@ export function Peek({ mood, target }: Props) {
       return;
     }
     const box = svg.getBoundingClientRect();
-    const toScreen = (ux: number, uy: number): [number, number] => [
-      window.screenX + box.left + ((ux - VIEW.x) / VIEW.w) * box.width,
-      window.screenY + box.top + ((uy - VIEW.y) / VIEW.h) * box.height,
+    const dpr = window.devicePixelRatio || 1;
+    // The point between his eyes, in physical screen pixels.
+    const eye: [number, number] = [
+      origin[0] + (box.left + ((0 - VIEW.x) / VIEW.w) * box.width) * dpr,
+      origin[1] + (box.top + ((-26 - VIEW.y) / VIEW.h) * box.height) * dpr,
     ];
-    const [ex, ey] = toScreen(0, -26);
-    const [dx, dy] = pupilOffset([ex, ey], target, 10 / PEEK_SCALE);
-    // Back to SVG units, capped so the pupil stays inside the eye.
-    const cap = (v: number) => Math.max(-4.5, Math.min(4.5, v * PEEK_SCALE));
-    setLook([cap(dx), cap(dy)]);
-  }, [mood, target?.[0], target?.[1]]);
+    // Reach the edge of the eye for anything more than ~150 CSS px away.
+    const [dx, dy] = pupilOffset([eye[0] / dpr, eye[1] / dpr], [target[0] / dpr, target[1] / dpr], 10);
+    setLook([dx, dy]);
+  }, [mood, target?.[0], target?.[1], origin[0], origin[1]]);
 
   const lift = mood === "listening" ? 6 : mood === "hiding" ? -64 : 0;
   const wide = mood === "listening";
