@@ -21,6 +21,8 @@ import {
 import { keycaps } from "../lib/hotkey";
 import { AlertIcon, CheckIcon, EyeIcon, GearIcon, GripIcon, LoopIcon, ThinkingDots } from "./icons";
 import { SettingsPopover, type SettingsView } from "./SettingsPopover";
+import { Peek } from "./Peek";
+import { moodFor, type Flash } from "../lib/peek";
 
 type Capture = { image: string; pointer: Point | null };
 
@@ -51,6 +53,24 @@ export function Notch() {
   const dragging = useRef(false);
   const stateRef = useRef(state);
   stateRef.current = state;
+  const [flash, setFlash] = useState<Flash>(null);
+  const flashTimer = useRef<number | undefined>(undefined);
+  // Where Peek looks, in screen CSS pixels: the mouse, or the green outline during an answer.
+  const [pointer, setPointer] = useState<[number, number] | null>(null);
+  const [lookTarget, setLookTarget] = useState<[number, number] | null>(null);
+
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => setPointer([window.screenX + e.clientX, window.screenY + e.clientY]);
+    window.addEventListener("mousemove", onMove);
+    const unlisten = [
+      listen<{ x: number; y: number }>("pointer-move", ({ payload }) => setPointer([payload.x, payload.y])),
+      listen<{ x: number; y: number } | null>("look-at", ({ payload }) => setLookTarget(payload ? [payload.x, payload.y] : null)),
+    ];
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      unlisten.forEach((p) => void p.then((off) => off()));
+    };
+  }, []);
 
   // Backend connection.
   useEffect(() => {
@@ -139,7 +159,21 @@ export function Notch() {
     }
   }
 
+  // A short reaction from Peek (a happy hop when finished, ducking down on Esc).
+  function flashMood(f: Exclude<Flash, null>, ms: number) {
+    window.clearTimeout(flashTimer.current);
+    setFlash(f);
+    flashTimer.current = window.setTimeout(() => setFlash(null), ms);
+  }
+
+  function next() {
+    const current = stateRef.current;
+    if (current.answer && current.step + 1 >= current.answer.steps.length) flashMood("done", 1600);
+    dispatch({ type: "next" });
+  }
+
   function stop() {
+    if (stateRef.current.phase !== "idle") flashMood("hiding", 700);
     cancelInFlight();
     void emit("overlay-clear");
     setQuestion("");
@@ -194,11 +228,18 @@ export function Notch() {
   }
 
   const busy = isBusy(state.phase);
+  const greeting = state.connected && !settings.tip_seen && !showSettings;
+  const mood = moodFor(state, flash, greeting);
+  const peekTarget = mood === "showing" ? lookTarget : mood === "listening" || mood === "idle" ? pointer : null;
   const step = currentStep(state);
   const expanded = state.phase === "answer" || state.phase === "error" || (state.phase === "typing" && !state.loop);
 
   return (
     <div ref={root} className="notch-root" data-corner={settings.notch_corner}>
+      <div className="perch">
+        <div className="peek-seat">
+          <Peek mood={mood} target={peekTarget} />
+        </div>
       {expanded ? (
         <section className="card box" aria-live="polite">
           {state.phase === "answer" && state.answer && step && (
@@ -227,7 +268,7 @@ export function Notch() {
                 </ol>
               )}
               <div className="actions">
-                <button className="primary" onClick={() => dispatch({ type: "next" })} autoFocus>
+                <button className="primary" onClick={next} autoFocus>
                   {isLastStep(state) ? "Done" : "Next step →"}
                 </button>
                 {state.answer.steps.length > 1 && (
@@ -307,6 +348,7 @@ export function Notch() {
           )}
         </div>
       )}
+      </div>
 
       {state.phase === "idle" && !state.connected && (
         <div className="card tip">

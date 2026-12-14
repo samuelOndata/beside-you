@@ -181,3 +181,29 @@ button { font: inherit; color: inherit; }
   position: absolute; width: 360px; border-radius: 16px; padding: 10px;
   display: flex; flex-direction: column; gap: 8px;
 }
+
+/* ---------- Peek, sitting on the notch ---------- */
+
+.perch { position: relative; padding-top: 36px; display: flex; flex-direction: column; }
+.peek-seat { position: absolute; top: 0; left: 30px; pointer-events: none; line-height: 0; z-index: 1; }
+.notch-root[data-corner$="right"] .peek-seat { left: auto; right: 30px; }
+.peek { overflow: visible; display: block; transform: translateY(3.4px); }
+.peek-body { transition: transform 260ms cubic-bezier(.3, 1.4, .5, 1); }
+.peek-pupil { transition: transform 90ms linear; }
+@keyframes peek-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+.peek-blink { animation: peek-blink 4.5s infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes peek-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -2px; } }
+.mood-idle .peek-body > *, .mood-wink .peek-body > * { animation: peek-bob 3s ease-in-out infinite; }
+@keyframes peek-scan { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
+.peek-scan { animation: peek-scan 1.4s ease-in-out infinite; }
+@keyframes peek-hop { 0%, 100% { translate: 0 0; } 30% { translate: 0 -9px; } 60% { translate: 0 0; } }
+.mood-done .peek-body > * { animation: peek-hop 0.8s ease-in-out 2; }
+.peek-dot { animation: fade 1.2s infinite ease-in-out; }
+.peek-dot.d2 { animation-delay: 0.2s; }
+.peek-dot.d3 { animation-delay: 0.4s; }
+.peek-rec { animation: fade 1.2s infinite ease-in-out; }
+@keyframes peek-z { 0% { opacity: 0; translate: 0 0; } 50% { opacity: 1; } 100% { opacity: 0; translate: 8px -12px; } }
+.peek-z { animation: peek-z 2.4s infinite; font-family: Inter, sans-serif; }
+@media (prefers-reduced-motion: reduce) {
+  .peek *, .peek { animation: none !important; transition: none !important; }
+}

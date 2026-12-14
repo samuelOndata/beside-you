@@ -19,6 +19,7 @@ export function Overlay() {
   const [spots, setSpots] = useState<[number, number, number, number][]>([]);
   const [question, setQuestion] = useState("");
   const drawing = useRef(false);
+  const lastSent = useRef(0);
   const pointsRef = useRef<Point[]>([]);
   pointsRef.current = points;
 
@@ -52,6 +53,15 @@ export function Overlay() {
     return () => unlisten.forEach((p) => void p.then((off) => off()));
   }, []);
 
+  // During an answer, Peek looks at the green outline.
+  useEffect(() => {
+    const b = view.box;
+    void emit(
+      "look-at",
+      b ? { x: window.screenX + (b.x + b.w / 2) * window.innerWidth, y: window.screenY + (b.y + b.h / 2) * window.innerHeight } : null,
+    );
+  }, [view.box?.x, view.box?.y, view.box?.w, view.box?.h]);
+
   // With a circle, the question box opens right under it and takes the keyboard.
   const askHere = view.phase === "typing" && !!view.loop;
   useEffect(() => {
@@ -81,6 +91,12 @@ export function Overlay() {
       }}
       onMouseMove={(e) => {
         if (drawing.current) setPoints((p) => addPoint(p, [e.clientX, e.clientY]));
+        // Let Peek follow the mouse while the key is held (about 30 times a second).
+        const now = performance.now();
+        if (holding && now - lastSent.current > 33) {
+          lastSent.current = now;
+          void emit("pointer-move", { x: window.screenX + e.clientX, y: window.screenY + e.clientY });
+        }
       }}
       onMouseUp={() => (drawing.current = false)}
     >
