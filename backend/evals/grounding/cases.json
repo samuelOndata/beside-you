@@ -1,0 +1,302 @@
+[
+  {
+    "id": "s01_ide_run",
+    "category": "software",
+    "title": "Code editor",
+    "image": "screens/s01_ide_run.png",
+    "question": "How do I run this file?",
+    "circled": false,
+    "expected_mode": "guide",
+    "expected_box": {
+      "x": 0.95216064453125,
+      "y": 0.004375,
+      "w": 0.02283935546875,
+      "h": 0.03375
+    },
+    "note": "the green Run (play) button at the top right"
+  },
+  {
+    "id": "s02_ide_error",
+    "category": "software",
+    "title": "Code editor with an error",
+    "image": "screens/s02_ide_error.png",
+    "question": "What does this red squiggly line mean?",
+    "circled": true,
+    "expected_mode": "explain",
+    "expected_box": {
+      "x": 0.1304443359375,
+      "y": 0.39,
+      "w": 0.06444091796875,
+      "h": 0.0225
+    },
+    "note": "the underlined 'totalPrise' (circled)"
+  },
+  {
+    "id": "s03_sheet_chart",
+    "category": "software",
+    "title": "Spreadsheet",
+    "image": "screens/s03_sheet_chart.png",
+    "question": "How do I make a chart from this data?",
+    "circled": false,
+    "expected_mode": "guide",
+    "expected_box": {
+      "x": 0.08773193359375,
+      "y": 0.05375,
+      "w": 0.025048828125,
+      "h": 0.02125
+    },
+    "note": "the Insert tab in the ribbon"
+  },
+  {
+    "id": "s04_sheet_error",
+    "category": "software",
+    "title": "Spreadsheet with an error",
+    "image": "screens/s04_sheet_error.png",
+    "question": "What does this error in the cell mean?",
+    "circled": true,
+    "expected_mode": "explain",
+    "expected_box": {
+      "x": 0.35545654296875,
+      "y": 0.315625,
+      "w": 0.1073486328125,
+      "h": 0.03
+    },
+    "note": "the #DIV/0! cell (circled)"
+  },
+  {
+    "id": "s05_design_fill",
+    "category": "software",
+    "title": "Design tool",
+    "image": "screens/s05_design_fill.png",
+    "question": "How do I change the colour of this button?",
+    "circled": false,
+    "expected_mode": "guide",
+    "expected_box": {
+      "x": 0.81484375,
+      "y": 0.265,
+      "w": 0.0171875,
+      "h": 0.0275
+    },
+    "note": "the Fill colour swatch in the right panel"
+  },
+  {
+    "id": "s06_settings_dark",
+    "category": "software",
+    "title": "Settings page",
+    "image": "screens/s06_settings_dark.png",
+    "question": "How do I turn on dark mode?",
+    "circled": false,
+    "expected_mode": "guide",
+    "expected_box": {
+      "x": 0.90625,
+      "y": 0.164375,
+      "w": 0.034375,
+      "h": 0.0275
+    },
+    "note": "the Dark mode toggle"
+  },
+  {
+    "id": "s07_settings_privacy",
+    "category": "software",
+    "title": "Settings page",
+    "image": "screens/s07_settings_privacy.png",
+    "question": "What does this setting do?",
+    "circled": true,
+    "expected_mode": "explain",
+    "expected_box": {
+      "x": 0.2421875,
+      "y": 0.4975,
+      "w": 0.7109375,
+      "h": 0.07375
+    },
+    "note": "the Share usage data row (circled)"
+  },
+  {
+    "id": "s08_email_attach",
+    "category": "software",
+    "title": "Email client",
+    "image": "screens/s08_email_attach.png",
+    "question": "How do I attach a file to this email?",
+    "circled": false,
+    "expected_mode": "guide",
+    "expected_box": {
+      "x": 0.664501953125,
+      "y": 0.946875,
+      "w": 0.0193115234375,
+      "h": 0.03
+    },
+    "note": "the paperclip button"
+  },
+  {
+    "id": "s09_board_card",
+    "category": "software",
+    "title": "Project board",
+    "image": "screens/s09_board_card.png",
+    "question": "How do I add a new task to the To do list?",
+    "circled": false,
+    "expected_mode": "guide",
+    "expected_box": {
+      "x": 0.01875,
+      "y": 0.28,
+      "w": 0.1875,
+      "h": 0.03875
+    },
+    "note": "'+ Add a card' under To do"
+  },
+  {
+    "id": "s10_git_concept",
+    "category": "software",
+    "title": "Code editor with a merge conflict",
+    "image": "screens/s10_git_concept.png",
+    "question": "What is a merge conflict in general, and why does it happen?",
+    "circled": false,
+    "expected_mode": "whiteboard",
+    "expected_box": null,
+    "note": "no box: the idea is general"
+  },
+  {
+    "id": "t01_line_spike",
+    "category": "subject",
+    "title": "Line chart",
+    "image": "screens/t01_line_spike.png",
+    "question": "What happened here?",
+    "circled": true,
+    "expected_mode": "explain",
+    "expected_box": {
+      "x": 0.53125,
+      "y": 0.2075,
+      "w": 0.09375,
+      "h": 0.4125
+    },
+    "note": "the spike on Mar 15 (circled)"
+  },
+  {
+    "id": "t02_bar_tallest",
+    "category": "subject",
+    "title": "Bar chart",
+    "image": "screens/t02_bar_tallest.png",
+    "question": "Which group sleeps the most according to this chart?",
+    "circled": false,
+    "expected_mode": "explain",
+    "expected_box": {
+      "x": 0.125,
+      "y": 0.22625,
+      "w": 0.0859375,
+      "h": 0.525
+    },
+    "note": "the tallest bar, 13-17"
+  },
+  {
+    "id": "t03_formula_part",
+    "category": "subject",
+    "title": "Formula",
+    "image": "screens/t03_formula_part.png",
+    "question": "What does the part under the square root sign mean in this formula?",
+    "circled": false,
+    "expected_mode": "explain",
+    "expected_box": {
+      "x": 0.59073486328125,
+      "y": 0.19,
+      "w": 0.10255126953125,
+      "h": 0.045
+    },
+    "note": "b\u00b2 \u2212 4ac under the root"
+  },
+  {
+    "id": "t04_diagram_part",
+    "category": "subject",
+    "title": "Diagram",
+    "image": "screens/t04_diagram_part.png",
+    "question": "What is this step?",
+    "circled": true,
+    "expected_mode": "explain",
+    "expected_box": {
+      "x": 0.4453125,
+      "y": 0.12625,
+      "w": 0.0764404296875,
+      "h": 0.02625
+    },
+    "note": "the Condensation label (circled)"
+  },
+  {
+    "id": "t05_article_word",
+    "category": "subject",
+    "title": "Dense article",
+    "image": "screens/t05_article_word.png",
+    "question": "What does the word stagflation mean in this article?",
+    "circled": false,
+    "expected_mode": "explain",
+    "expected_box": {
+      "x": 0.47886962890625,
+      "y": 0.33375,
+      "w": 0.05477294921875,
+      "h": 0.02125
+    },
+    "note": "the word 'stagflation' in the third paragraph"
+  },
+  {
+    "id": "t06_compound",
+    "category": "subject",
+    "title": "Article (savings)",
+    "image": "screens/t06_compound.png",
+    "question": "What is compound interest?",
+    "circled": false,
+    "expected_mode": "whiteboard",
+    "expected_box": null,
+    "note": "no box: not explained on the page"
+  },
+  {
+    "id": "t07_gravity",
+    "category": "subject",
+    "title": "Article (Newton)",
+    "image": "screens/t07_gravity.png",
+    "question": "How does gravity actually work?",
+    "circled": false,
+    "expected_mode": "whiteboard",
+    "expected_box": null,
+    "note": "no box: not explained on the page"
+  },
+  {
+    "id": "t08_periodic",
+    "category": "subject",
+    "title": "Periodic table",
+    "image": "screens/t08_periodic.png",
+    "question": "What is this element?",
+    "circled": true,
+    "expected_mode": "explain",
+    "expected_box": {
+      "x": 0.031640625,
+      "y": 0.293125,
+      "w": 0.05203857421875,
+      "h": 0.095
+    },
+    "note": "the Na (Sodium) tile (circled)"
+  },
+  {
+    "id": "t09_pie",
+    "category": "subject",
+    "title": "Pie chart",
+    "image": "screens/t09_pie.png",
+    "question": "What does the biggest slice of this chart represent?",
+    "circled": false,
+    "expected_mode": "explain",
+    "expected_box": {
+      "x": 0.34375,
+      "y": 0.18875,
+      "w": 0.20313987731933594,
+      "h": 0.4592500305175781
+    },
+    "note": "the blue Housing slice"
+  },
+  {
+    "id": "t10_republic",
+    "category": "subject",
+    "title": "Article (Rome)",
+    "image": "screens/t10_republic.png",
+    "question": "What is the difference between a republic and a democracy?",
+    "circled": false,
+    "expected_mode": "whiteboard",
+    "expected_box": null,
+    "note": "no box: a general idea"
+  }
+]

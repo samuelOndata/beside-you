@@ -2,24 +2,26 @@
 
 The contract between the desktop app and the backend. One WebSocket at `ws://127.0.0.1:8765/ws`, JSON messages, each with a `type` field.
 
-The source of truth is [`messages.schema.json`](messages.schema.json). TypeScript and Python types should mirror it.
+The source of truth is [`messages.schema.json`](messages.schema.json) (version 0.3.0). The backend tests check every message they see against it. TypeScript types live in `apps/desktop/src/lib/protocol.ts`.
+
+All boxes are fractions (0 to 1) of the screenshot: `{x, y, w, h}`.
 
 ## Desktop → backend
 
 | `type` | Payload |
 |---|---|
-| `ask` | `session_id`, `question`, `image` (base64 PNG), `region` (`{x, y, width, height}` in screen pixels) |
-| `cancel` | `session_id` |
+| `ask` | `id`, `question`, `image` (base64 PNG), `loop` (optional: the user's circle as `[x, y]` points), `pointer` (optional: the mouse pointer `[x, y]`) |
+| `cancel` | `id`: stop that question (Esc) |
+| `ping` | — |
 
 ## Backend → desktop
 
 | `type` | Payload |
 |---|---|
-| `answer.delta` | `text` chunk |
-| `audio.chunk` | base64 audio, `format` |
-| `callout` | `n` (number), `box` (`{x, y, w, h}`, normalised 0–1 to the region), `label` |
-| `note` | `markdown` |
-| `answer.done` | — |
-| `error` | `message` |
+| `state` | `id`, `state`: `thinking` |
+| `answer` | `id`, `mode` (`explain`, `whiteboard` or `guide`), `steps`: each has `say` plus `highlight`, `target` (boxes) or `draw` (shapes on a 0-100 grid) |
+| `cancelled` | `id` |
+| `error` | `id`, `message` in plain words |
+| `pong` | — |
 
-Bump `version` in the schema on any breaking change.
+A new `ask` stops the one in flight. Bump `version` in the schema on any breaking change.

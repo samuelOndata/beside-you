@@ -1,7 +1,7 @@
 """Provider interfaces. Concrete adapters live next to this file."""
 
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 
@@ -9,7 +9,9 @@ from typing import Protocol
 class VisionRequest:
     image_png: bytes
     question: str
-    context: list[dict[str, str]]  # earlier turns: {"role": ..., "content": ...}
+    context: list[dict[str, str]] = field(default_factory=list)  # earlier turns
+    circled: bool = False  # the user drew a loop on the screenshot
+    pointer: tuple[float, float] | None = None  # mouse pointer, fractions of the screenshot
 
 
 class VisionProvider(Protocol):

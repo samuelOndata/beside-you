@@ -12,13 +12,12 @@ services:
       - "127.0.0.1:8765:8765"   # only reachable from your own machine
     environment:
       BESIDE_YOU_OLLAMA_URL: ${BESIDE_YOU_OLLAMA_URL:-http://ollama:11434}
-      BESIDE_YOU_OLLAMA_MODEL: qwen3-vl:4b
+      BESIDE_YOU_OLLAMA_MODEL: qwen3-vl:4b-instruct
     extra_hosts:
       - "host.docker.internal:host-gateway"   # reach a native Ollama if you use one
     volumes:
       - ./backend/src:/app/src        # live reload
       - ./backend/tests:/app/tests
-      - backend-data:/data            # SQLite
     depends_on:
       ollama-pull:
         condition: service_completed_successfully
@@ -40,11 +39,10 @@ services:
     image: ollama/ollama:latest
     environment:
       OLLAMA_HOST: http://ollama:11434
-    entrypoint: ["ollama", "pull", "qwen3-vl:4b"]
+    entrypoint: ["ollama", "pull", "qwen3-vl:4b-instruct"]
     depends_on:
       ollama:
         condition: service_healthy
 
 volumes:
-  backend-data:
   ollama-models:

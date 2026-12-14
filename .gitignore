@@ -30,3 +30,6 @@ models/
 *.onnx
 .env
 .env.*
+
+# Grounding eval runs
+backend/evals/grounding/results/

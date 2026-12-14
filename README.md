@@ -39,7 +39,7 @@ And it never takes over. **Beside You is strictly advisory: it never clicks, typ
 | | Feature | What it means for you |
 |---|---|---|
 | 🟣 | **A small notch at the top of the screen** | One bar that says what the app is doing in a few words: Listening, Looking, Thinking, step 1 of 3, Done. No windows to manage. |
-| ⌨️ | **Hold to talk** | Hold one key (Ctrl+Shift+Space by default, changeable), ask, let go. Esc stops everything at any time. |
+| ⌨️ | **Hold to talk** | Hold Ctrl+Space (Option+Space on macOS, changeable), ask, let go. Esc stops everything at any time. |
 | ⭕ | **Circle to point** | While holding the key, drag a loop around a button, a chart or a paragraph. The app sees exactly what you mean. |
 | 📸 | **Looks only when you ask** | One screenshot when you let go of the key, plus one after each click in guide mode. Kept in memory only, never written to disk. |
 | 📍 | **Explain in place** | Numbered highlights appear on your real screen, each one spoken in turn. |
@@ -122,6 +122,7 @@ flowchart LR
 | Vision | [`backend/src/beside_you/vision`](backend/src/beside_you/vision) | Prepares the screenshot and marks the user's circle |
 | Voice | [`backend/src/beside_you/voice`](backend/src/beside_you/voice) | Speech-to-text and text-to-speech |
 | Providers | [`backend/src/beside_you/providers`](backend/src/beside_you/providers) | Local and cloud model adapters |
+| Grounding eval | [`backend/evals/grounding`](backend/evals/grounding) | Measures how well a model picks the mode and points at the right thing |
 | Protocol | [`protocol`](protocol) | Message contract between desktop and backend |
 
 Read more in [docs/architecture.md](docs/architecture.md).
@@ -151,11 +152,12 @@ Read more in [docs/architecture.md](docs/architecture.md).
 
 ## 🗺️ Status
 
-- [ ] Notch bar at the top of the screen
-- [ ] Hold-to-talk key (Ctrl+Shift+Space by default, changeable), Esc to stop
-- [ ] Circle anything on screen while holding the key
-- [ ] One screenshot on release, kept in memory only
-- [ ] Typed questions answered by a local model (Ollama + Qwen3-VL)
+- [x] Notch bar at the top of the screen
+- [x] Hold-to-talk key (Ctrl+Space by default, changeable), Esc to stop
+- [x] Movable notch that snaps to a corner, answers shown one step at a time with a green outline on the real screen
+- [x] Circle anything on screen while holding the key
+- [x] One screenshot on release, kept in memory only
+- [x] Typed questions answered by a local model (Ollama + Qwen3-VL)
 - [ ] Voice in and out (faster-whisper, Piper)
 - [ ] Numbered highlights on the screen and the whiteboard
 - [ ] Guide mode: ring the next button, wait for your click, check, go on
@@ -191,32 +193,37 @@ Read more in [docs/architecture.md](docs/architecture.md).
 git clone https://github.com/samuelOndata/beside-you.git
 cd beside-you
 
-# 2. Pull the default local vision model
-ollama pull qwen3-vl:4b
+# 2. Pull the default local vision model (the instruct variant answers straight away)
+ollama pull qwen3-vl:4b-instruct
 
-# 3. Start the backend
+# 3. Set up the backend once (the desktop app starts it for you)
 cd backend
 python -m venv .venv
 .venv/Scripts/pip install -e ".[dev]"     # macOS/Linux: .venv/bin/pip
-.venv/Scripts/beside-you-backend          # → http://127.0.0.1:8765/health
+cd ..
 
-# 4. In another terminal, start the desktop app
+# 4. Start the desktop app
 cd apps/desktop
 npm install
 npm run tauri dev
 ```
 
+The notch appears at the top of your screen. Hold **Ctrl+Space**, drag a loop around something if you like, let go, type your question and press Enter. With no loop, your mouse pointer tells it what "this" means. Press **Esc** to stop at any time. Drag the notch by its grip to move it to another corner, and change the key from its settings (gear) button. If Ctrl+Space already switches your keyboard language, pick another key there.
+
 ### Run the tests
 
 ```bash
-cd backend && .venv/Scripts/python -m pytest
+cd backend && .venv/Scripts/python -m pytest      # backend
+cd apps/desktop && npm test                       # interface
+cd apps/desktop/src-tauri && cargo test           # desktop shell
 ```
 
 ### 🐳 Backend and Ollama in Docker
 
-Docker can run the **backend and Ollama** for development. The **desktop app always runs natively**, because it needs your screen, global hotkeys and microphone. 
+Docker can run the **backend and Ollama** for development. The **desktop app always runs natively**, because it needs your screen, global hotkeys and microphone. If a backend is already running on port 8765, the desktop app uses it instead of starting its own.
+
 ```bash
-docker compose up --build                 # pulls qwen3-vl:4b on first run
+docker compose up --build                 # pulls qwen3-vl:4b-instruct on first run
 docker compose run --rm backend pytest    # backend tests in the container
 ```
 
