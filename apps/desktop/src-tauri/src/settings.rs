@@ -22,6 +22,8 @@ pub struct Settings {
     pub notch_corner: String,
     pub tip_seen: bool,
     pub read_aloud: bool,
+    /// Show the small Explain / Ask tile when text is selected in another app.
+    pub selection_tile: bool,
 }
 
 impl Default for Settings {
@@ -31,6 +33,7 @@ impl Default for Settings {
             notch_corner: DEFAULT_CORNER.to_string(),
             tip_seen: false,
             read_aloud: true,
+            selection_tile: true,
         }
     }
 }
@@ -92,7 +95,7 @@ mod tests {
         let settings = Settings::load(&temp_file("missing"));
         assert_eq!(settings, Settings::default());
         assert_eq!(settings.notch_corner, "top-center");
-        assert!(settings.read_aloud && !settings.tip_seen);
+        assert!(settings.read_aloud && !settings.tip_seen && settings.selection_tile);
     }
 
     #[test]
@@ -103,6 +106,7 @@ mod tests {
             notch_corner: "bottom-right".into(),
             tip_seen: true,
             read_aloud: false,
+            selection_tile: false,
         };
         settings.save(&path).unwrap();
         assert_eq!(Settings::load(&path), settings);

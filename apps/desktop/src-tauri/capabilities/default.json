@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "What the notch and overlay windows may do. Nothing here can act on other apps.",
-  "windows": ["notch", "overlay"],
+  "windows": ["notch", "overlay", "tile"],
   "permissions": [
     "core:default",
     "core:window:allow-set-size",

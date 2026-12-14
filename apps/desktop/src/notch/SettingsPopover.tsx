@@ -10,6 +10,7 @@ export type SettingsView = {
   notch_corner: string;
   tip_seen: boolean;
   read_aloud: boolean;
+  selection_tile: boolean;
 };
 
 type Props = {
@@ -104,6 +105,22 @@ export function SettingsPopover({ settings, onChange, error, onError, onClose }:
       {error && <p className="error-text">{error}</p>}
 
       <hr className="divider" />
+
+      <div className="row">
+        <span>Explain / Ask tile on selected text</span>
+        <span className="spacer" />
+        <button
+          className="toggle"
+          role="switch"
+          aria-checked={settings.selection_tile}
+          aria-label="Explain / Ask tile on selected text"
+          onClick={() =>
+            void invoke<SettingsView>("set_preferences", { selectionTile: !settings.selection_tile })
+              .then(onChange)
+              .catch((e) => onError(String(e)))
+          }
+        />
+      </div>
 
       <div className="row disabled" title="Voice questions are coming soon">
         <span>Type instead of speaking</span>
