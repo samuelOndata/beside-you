@@ -17,15 +17,17 @@ import { Whiteboard } from "./Whiteboard";
  * (right by default), as large as fits comfortably, without covering their circle.
  */
 function boardRect(W: number, H: number, loop: Point[] | null) {
-  const size = Math.round(Math.max(260, Math.min(460, H * 0.58, W * 0.38)));
+  // A landscape sheet, 140 by 100.
+  const size = Math.round(Math.max(360, Math.min(760, W * 0.46, H * 0.62 * 1.4)));
+  const tall = Math.round((size * 100) / 140);
   let onLeft = false;
   if (loop && loop.length) {
     const [l, , r] = bounds(loop);
     onLeft = (l + r) / 2 > 0.5;
   }
   return {
-    left: onLeft ? 48 : W - size - 48,
-    top: Math.max(24, Math.round((H - size - 100) / 2)),
+    left: onLeft ? 40 : W - size - 40,
+    top: Math.max(24, Math.round((H - tall) / 2)),
     width: size,
   };
 }
@@ -83,7 +85,7 @@ export function Overlay() {
             x: r.left / window.innerWidth,
             y: r.top / window.innerHeight,
             w: r.width / window.innerWidth,
-            h: (r.width + 44) / window.innerHeight,
+            h: (r.width * 100) / 140 / window.innerHeight,
           };
         })()
       : null;

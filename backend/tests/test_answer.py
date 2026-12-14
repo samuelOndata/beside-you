@@ -175,10 +175,13 @@ def test_drawing_in_screen_units_is_fitted_onto_the_board() -> None:
     )
     shapes = [s for step in answer.steps for s in step.draw]
     for s in shapes:
-        for v in (s.x, s.y, s.x + s.w, s.y + s.h, s.to_x or 0, s.to_y or 0):
+        for v in (s.x, s.x + s.w, s.to_x or 0):
+            assert 0 <= v <= 140
+        for v in (s.y, s.y + s.h, s.to_y or 0):
             assert 0 <= v <= 100
     box, arrow = shapes
-    assert box.x == 4 and box.y == 4  # top-left of the drawing goes to the board's corner
+    assert box.y == 13  # the drawing sits just under the title band, centred across the sheet
+    assert 0 < box.x < 70
     assert arrow.x == box.x  # layout kept
 
 
@@ -186,3 +189,39 @@ def test_drawing_already_on_the_board_is_left_alone() -> None:
     answer = parse_answer('{"mode": "explain", "steps": [{"say": "a", "draw": [{"kind": "box", "x": 10, "y": 20, "w": 30, "h": 15}]}]}')
     box = answer.steps[0].draw[0]
     assert (box.x, box.y, box.w, box.h) == (10, 20, 30, 15)
+
+
+def test_colours_icons_steps_and_title_come_through() -> None:
+    answer = parse_answer(
+        '{"mode": "explain", "title": "The water cycle", "steps": [{"say": "a", "draw": ['
+        '{"kind": "icon", "x": 8, "y": 16, "text": "☀️"},'
+        '{"kind": "box", "x": 8, "y": 70, "w": 36, "h": 14, "text": "Sea", "color": "blue", "fill": true},'
+        '{"kind": "step", "x": 52, "y": 44, "text": "1", "color": "pink"}]}]}'
+    )
+    icon, sea, step = answer.steps[0].draw
+    assert answer.title == "The water cycle"
+    assert icon.kind == "icon" and sea.color == "blue" and sea.fill is True
+    assert step.kind == "step" and step.color is None  # unknown colour falls back to grey
+
+
+def test_pieces_redrawn_in_a_later_step_are_drawn_once() -> None:
+    answer = parse_answer(
+        '{"mode": "explain", "steps": ['
+        '{"say": "a", "draw": [{"kind": "box", "x": 10, "y": 10, "w": 20, "h": 10, "text": "Mouth"}]},'
+        '{"say": "b", "draw": [{"kind": "box", "x": 10, "y": 10, "w": 20, "h": 10, "text": "Mouth"},'
+        '{"kind": "box", "x": 10, "y": 40, "w": 20, "h": 10, "text": "Stomach"}]}]}'
+    )
+    assert [s.text for s in answer.steps[1].draw] == ["Stomach"]
+
+
+def test_bare_arrow_symbols_and_shaded_frames_are_tidied() -> None:
+    answer = parse_answer(
+        '{"mode": "explain", "steps": [{"say": "a", "draw": ['
+        '{"kind": "box", "x": 5, "y": 15, "w": 60, "h": 80, "text": "Parts", "fill": true},'
+        '{"kind": "box", "x": 10, "y": 20, "w": 20, "h": 10, "text": "Mouth"},'
+        '{"kind": "arrow", "x": 10, "y": 30, "to_x": 10, "to_y": 40, "text": "→"},'
+        '{"kind": "box", "x": 10, "y": 40, "w": 20, "h": 10, "text": "Stomach"}]}]}'
+    )
+    frame, _, arrow, _ = answer.steps[0].draw
+    assert frame.fill is False
+    assert arrow.text == ""

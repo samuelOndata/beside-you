@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/samuelOndata/beside-you/protocol/messages.schema.json",
   "title": "Beside You WebSocket messages",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "oneOf": [
     {
       "$ref": "#/$defs/ask"
@@ -77,7 +77,9 @@
             "arrow",
             "line",
             "label",
-            "formula"
+            "formula",
+            "icon",
+            "step"
           ]
         },
         "x": {
@@ -106,8 +108,24 @@
         },
         "text": {
           "type": "string"
+        },
+        "color": {
+          "enum": [
+            "green",
+            "blue",
+            "orange",
+            "red",
+            "purple",
+            "grey"
+          ],
+          "description": "Ink colour; grey when absent"
+        },
+        "fill": {
+          "type": "boolean",
+          "description": "Shade the inside of a box or circle"
         }
-      }
+      },
+      "description": "One whiteboard shape on a 140 x 100 board. `icon` is a single emoji; `step` is a numbered dot."
     },
     "step": {
       "type": "object",
@@ -285,6 +303,10 @@
           "items": {
             "$ref": "#/$defs/step"
           }
+        },
+        "title": {
+          "type": "string",
+          "description": "A few words naming the lesson, written at the top of the whiteboard"
         }
       }
     },

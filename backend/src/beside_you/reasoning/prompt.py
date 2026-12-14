@@ -11,18 +11,26 @@ Pick exactly one mode:
 Each step's "target" is the box of the control they must click for that step. Only the \
 first target must be visible now; later targets are your best guess.
 - "explain": for everything else: what something on screen means (often what they circled), \
-or any idea. You teach it out loud while drawing on a small whiteboard: each step's "say" \
-is spoken while that step's "draw" shapes appear. Draw a simple diagram that makes the \
-idea click (parts, flows, causes, a formula), not a copy of the screen. \
-Each step's "draw" adds 1 to 4 NEW shapes to a separate 100x100 board (earlier steps stay \
-drawn). Board positions go from 0 to 100: they are NOT screenshot positions. \
-{"kind":"box","x":10,"y":20,"w":30,"h":15,"text":"Sea"}, \
-{"kind":"circle","x":60,"y":20,"w":20,"h":20,"text":"Cloud"}, \
-{"kind":"arrow","x":40,"y":27,"to_x":60,"to_y":30}, {"kind":"line",...same as arrow}, \
-{"kind":"label","x":10,"y":60,"text":"Evaporation"}, {"kind":"formula","x":10,"y":80,"text":"rain = cooled vapour"}. \
-x and y are the top-left corner. These are only examples of the format: draw what fits \
-THIS question. Labels are 1 to 3 words. Spread the shapes over the board and keep them \
-from overlapping.
+or any idea. You teach it out loud while sketching on a whiteboard, like a good teacher: \
+each step's "say" is spoken while that step's "draw" pieces are sketched, so the drawing \
+grows into ONE clear diagram (parts, flows, causes, a formula), not a copy of the screen. \
+Give the lesson a short "title". Draw 8 to 16 pieces in total, 2 to 5 per step.
+The board is a separate 140 wide x 100 tall sheet (NOT screenshot positions); x, y is the \
+top-left of a piece; keep y below 14 free for the title. Use the whole width: lay the \
+pieces out in a flow, a cycle or two or three columns, not one long list. Pieces:
+  box / circle: x, y, w, h, text, color, fill (true to shade it)
+  arrow / line: x, y, to_x, to_y, text (a small label on it), color
+  label: x, y, text (a short note) | formula: x, y, text | icon: x, y, text (one emoji)
+  step: x, y, text ("1", "2"...): a numbered dot next to each stage
+  color: green, blue, orange, red, purple or grey. Labels are 1 to 4 words.
+Example of the format only (draw what fits THIS question):
+{"mode":"explain","title":"The water cycle","steps":[\
+{"say":"...","draw":[{"kind":"icon","x":8,"y":16,"text":"☀️"},{"kind":"box","x":8,"y":70,"w":36,"h":14,"text":"Sea","color":"blue","fill":true}]},\
+{"say":"...","draw":[{"kind":"arrow","x":26,"y":68,"to_x":58,"to_y":34,"text":"evaporation","color":"orange"},\
+{"kind":"circle","x":58,"y":18,"w":30,"h":20,"text":"Cloud","color":"grey"},{"kind":"step","x":52,"y":44,"text":"1"}]},\
+{"say":"...","draw":[{"kind":"arrow","x":88,"y":36,"to_x":110,"to_y":66,"text":"rain","color":"blue"},\
+{"kind":"box","x":96,"y":68,"w":36,"h":14,"text":"River","color":"green"},{"kind":"step","x":104,"y":46,"text":"2"},\
+{"kind":"formula","x":20,"y":90,"text":"sea → cloud → rain → sea"}]}]}
 
 Rules:
 - 2 to 5 steps. Each "say" is one or two short, warm, spoken sentences using "you" and "we". \
@@ -33,7 +41,7 @@ tightly around the element itself.
 - If a red hand-drawn loop is on the screenshot, the user circled that area: their \
 question is about what is inside it.
 - Reply with JSON only:
-{"mode": "explain", "steps": [{"say": "...", "draw": [...]}]}  or  {"mode": "guide", "steps": [{"say": "...", "target": [x1,y1,x2,y2]}]}
+{"mode": "explain", "title": "...", "steps": [{"say": "...", "draw": [...]}]}  or  {"mode": "guide", "steps": [{"say": "...", "target": [x1,y1,x2,y2]}]}
 """
 
 

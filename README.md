@@ -45,7 +45,7 @@ And it never takes over. **Beside You is strictly advisory: it never clicks, typ
 | ⭕ | **Circle to point** | While holding the key, drag a loop around a button, a chart or a paragraph. The app sees exactly what you mean. |
 | 📸 | **Looks only when you ask** | One screenshot when you let go of the key, plus one after each click in guide mode. Kept in memory only, never written to disk. |
 | 📍 | **Explain in place** | Numbered highlights appear on your real screen, each one read aloud in turn with your computer's own voice. |
-| 🧑‍🏫 | **Whiteboard** | For ideas that aren't on screen, a panel draws a short lesson in 3 to 6 steps (boxes, arrows, labels, simple formulas) as the voice explains. Repeat or Simpler at any step. |
+| 🧑‍🏫 | **Whiteboard** | To explain anything, circled or asked, it sketches one diagram by hand on a sheet of grid paper while the voice talks: coloured boxes, arrows, numbered stages, icons and formulas appear one by one, and the sentence being said shows in the notch. Pause, Replay or Simpler at any time. |
 | 🧭 | **Guide mode** | For "how do I…" questions: it rings the next button, says one sentence, waits for *your* click, checks the new screen and moves on, or gently corrects a wrong turn. |
 | 🏠 | **Free and local by default** | Runs on your own machine with no account and no key, and works offline. Bring your own Claude, OpenAI or Gemini key only if you want faster or better answers. |
 
@@ -134,7 +134,7 @@ Read more in [docs/architecture.md](docs/architecture.md).
 | Layer | Technology | Licence |
 |---|---|---|
 | Desktop shell | Tauri 2 (Rust), global-shortcut plugin, xcap for capture | MIT / Apache-2.0 |
-| Interface | React + TypeScript (Vite), SVG for highlights and the whiteboard | MIT |
+| Interface | React + TypeScript (Vite), SVG for highlights, Rough.js and Patrick Hand for the hand-drawn whiteboard | MIT / OFL-1.1 |
 | Backend | Python, FastAPI, WebSockets | MIT |
 | Local vision model | Ollama running Qwen3-VL (2B, 4B or 8B) | MIT / Apache-2.0 |
 | Speech | faster-whisper in, the system's built-in voices out | MIT |

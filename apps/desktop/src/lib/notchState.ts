@@ -6,7 +6,8 @@
 // the voice talks while the whiteboard draws, step after step ("advance"), until finished.
 // In the answer, the user moves one step at a time. Esc from anywhere goes back to idle.
 // Errors show a message until Esc or the next question.
-import type { AnswerMessage, Box, Point, ServerMessage, Shape, Step } from "./protocol";
+import type { AnswerMessage, Box, Point, ServerMessage, Step } from "./protocol";
+import { piecesOf, type BoardPiece } from "./board";
 
 export type Phase = "idle" | "pointing" | "looking" | "typing" | "thinking" | "answer" | "error";
 
@@ -206,15 +207,16 @@ export function marks(state: NotchState): Mark[] {
   return box ? [{ n: state.step + 1, box, current: true }] : [];
 }
 
-/** The whiteboard so far: the shapes of every step up to the current one, and its words. */
-export type Board = { layers: Shape[][]; step: number; caption: string; replay: number };
+/** The whiteboard so far: every piece drawn up to the current step, its title and sentence. */
+export type Board = { pieces: BoardPiece[]; step: number; title: string; caption: string; replay: number };
 
 export function board(state: NotchState): Board | null {
   if (!isLesson(state) || !state.answer) return null;
   const steps = state.answer.steps;
   return {
-    layers: steps.slice(0, state.step + 1).map((s) => s.draw ?? []),
+    pieces: piecesOf(steps).filter((p) => p.step <= state.step),
     step: state.step,
+    title: state.answer.title ?? "",
     caption: steps[state.step]?.say ?? "",
     replay: state.replay,
   };

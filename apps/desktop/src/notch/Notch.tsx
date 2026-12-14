@@ -483,7 +483,7 @@ export function Notch() {
           )}
         </section>
       ) : (
-        <div className="card pill">
+        <div className={`card pill${lesson ? " lesson" : ""}`}>
           <button className="grip" title="Drag to move" aria-label="Drag to move" onMouseDown={startDrag}>
             <GripIcon />
           </button>
@@ -636,10 +636,18 @@ function PillState({ state, hotkey, voice }: { state: NotchState; hotkey: string
       );
     default:
       if (state.phase === "answer" && state.answer && state.answer.mode !== "guide") {
+        // What is being explained, and under it the sentence being said right now.
+        const said = state.answer.steps[state.step]?.say ?? "";
+        const title = state.answer.title || "Explaining";
         return (
           <>
             <span className="state-icon accent">{state.finished ? <CheckIcon /> : <span className="speaking-dot" />}</span>
-            <span className="label">{state.finished ? "Done" : "Explaining"}</span>
+            <span className="lesson-text">
+              <span className="label">{title}</span>
+              <span className="said" title={said}>
+                {said}
+              </span>
+            </span>
           </>
         );
       }

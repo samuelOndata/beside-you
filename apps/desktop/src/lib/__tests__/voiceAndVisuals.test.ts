@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { board, initialState, isLesson, marks, readingTime, reduce, simplerQuestion, type Action, type NotchState } from "../notchState";
 import { pickVoice } from "../speech";
+import { pieceDelays, piecesOf, speakingTime } from "../board";
 import type { AnswerMessage } from "../protocol";
 
 const run = (actions: Action[], from: NotchState = { ...initialState, connected: true }) => actions.reduce(reduce, from);
@@ -53,15 +54,19 @@ describe("explanations play as a lesson", () => {
     expect(isLesson(s)).toBe(true);
     expect(marks(s)).toEqual([]);
     expect(board(s)).toMatchObject({ step: 0, caption: "one" });
+    expect(board(s)?.pieces.map((p) => p.shape.kind)).toEqual(["box"]);
     const next = run([{ type: "advance" }], s);
-    expect(board(next)?.layers.map((l) => l[0].kind)).toEqual(["box", "arrow"]);
+    expect(board(next)?.pieces.map((p) => [p.step, p.shape.kind])).toEqual([
+      [0, "box"],
+      [1, "arrow"],
+    ]);
   });
 
   it("stop at the end and keep the board, and Replay starts again", () => {
     const end = run([{ type: "advance" }, { type: "advance" }], answered({ mode: "explain", steps }));
     expect(end.finished).toBe(true);
     expect(end.phase).toBe("answer");
-    expect(board(end)?.layers).toHaveLength(2);
+    expect(board(end)?.pieces).toHaveLength(2);
     const again = reduce(end, { type: "restart" });
     expect([again.step, again.finished, again.replay]).toEqual([0, false, 1]);
   });
@@ -94,5 +99,24 @@ describe("voice choice", () => {
     expect(pickVoice(voices, "fr")?.name).toBe("Hortense");
     expect(pickVoice(voices, "de")?.name).toBe("Zira");
     expect(pickVoice([], "en")).toBeNull();
+  });
+});
+
+describe("the sketch grows while the voice talks", () => {
+  it("spreads a step's pieces over its sentence", () => {
+    const sentence = "x".repeat(80); // about 5 seconds to say
+    const d = pieceDelays(4, sentence);
+    expect(d).toHaveLength(4);
+    expect(d[0]).toBe(150);
+    expect(d[3]).toBeGreaterThan(2500);
+    expect(d[3]).toBeLessThan(speakingTime(sentence));
+    expect(pieceDelays(0, "a")).toEqual([]);
+  });
+
+  it("gives every piece a stable id and seed so the wobble never changes", () => {
+    const steps = [{ draw: [{ kind: "box" as const }, { kind: "arrow" as const }] }, { draw: [{ kind: "label" as const }] }];
+    const a = piecesOf(steps);
+    expect(a.map((p) => p.id)).toEqual(["0-0", "0-1", "1-0"]);
+    expect(piecesOf(steps).map((p) => p.seed)).toEqual(a.map((p) => p.seed));
   });
 });

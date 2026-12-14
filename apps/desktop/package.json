@@ -12,9 +12,11 @@
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.2",
+    "@fontsource/patrick-hand": "^5.3.1",
     "@tauri-apps/api": "^2",
     "react": "^19",
-    "react-dom": "^19"
+    "react-dom": "^19",
+    "roughjs": "^4.6.6"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",

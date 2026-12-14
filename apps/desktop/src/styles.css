@@ -230,36 +230,11 @@ html[data-window="tile"] #root { padding: 8px; }
 .guide-ring.faint { border-style: dashed; opacity: 0.55; animation: none; box-shadow: none; }
 .guide-ring.faint .mark-badge { background: #fff; color: var(--guide-stroke); border: 2px solid var(--guide-stroke); }
 
-/* ---------- Whiteboard ---------- */
-
-.whiteboard { position: absolute; padding: 12px 14px 14px; border-radius: 16px; animation: wb-in 220ms ease-out; }
-.whiteboard .wb-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
-.overlay .whiteboard svg { position: static; inset: auto; display: block; width: 100%; height: auto; aspect-ratio: 1; overflow: visible; }
-.whiteboard .wb-empty { margin: 6px 0 0; }
-.wb-shape rect, .wb-shape ellipse, .wb-shape line { fill: none; stroke: var(--muted); stroke-width: 0.7; stroke-linecap: round; opacity: 0.7; }
-.wb-shape text { fill: var(--muted); font: 500 4px Inter, system-ui, sans-serif; }
-.wb-shape text.small { font-size: 3.2px; }
-.wb-shape text.formula { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; font-style: italic; font-size: 5px; }
-.wb-shape.current rect, .wb-shape.current ellipse, .wb-shape.current line {
-  stroke: var(--accent); stroke-width: 1; opacity: 1;
-  stroke-dasharray: 1; stroke-dashoffset: 1; animation: wb-draw 700ms ease-out forwards;
-}
-.wb-shape.current text { fill: var(--text); animation: wb-fade 500ms 250ms ease-out both; }
-.wb-arrowhead { fill: var(--muted); opacity: 0.7; }
-.wb-arrowhead-on { fill: var(--accent); }
-@keyframes wb-draw { to { stroke-dashoffset: 0; } }
-@keyframes wb-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes wb-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-
 /* ---------- Answer extras ---------- */
 
 .you-asked { margin: 0 0 4px; font-size: 12px; color: var(--muted); font-style: italic; }
 .helper.notice { color: var(--text); }
 
-@media (prefers-reduced-motion: reduce) {
-  .wb-shape.current rect, .wb-shape.current ellipse, .wb-shape.current line { animation: none; stroke-dashoffset: 0; }
-  .wb-shape.current text, .whiteboard { animation: none; }
-}
 
 /* ---------- Upright bar on the middle of the left or right edge ---------- */
 
@@ -281,6 +256,48 @@ html[data-window="tile"] #root { padding: 8px; }
 @keyframes speak-pulse { 0%, 100% { transform: scale(0.8); opacity: 0.6; } 50% { transform: scale(1.25); opacity: 1; } }
 .notch-root[data-corner^="middle"] .pill-actions { flex-direction: column; align-items: center; margin: 0; }
 .notch-root[data-corner^="middle"] .pill-actions .text-link { writing-mode: vertical-rl; }
-.whiteboard .wb-caption { margin: 10px 2px 0; font-size: 15px; font-weight: 500; line-height: 1.45; color: var(--text); min-height: 2.9em; }
 @media (prefers-reduced-motion: reduce) { .speaking-dot { animation: none; } }
 .overlay svg.loop-faded path { opacity: 0.35; transition: opacity 400ms; }
+
+/* ---------- Whiteboard: hand-drawn sketch on grid paper ---------- */
+
+.whiteboard {
+  position: absolute; border-radius: 14px; overflow: hidden; background: #FBF8F1;
+  border: 1px solid rgba(0, 0, 0, 0.08); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.08);
+  animation: wb-in 260ms ease-out;
+}
+.overlay .whiteboard svg { position: static; inset: auto; display: block; width: 100%; height: auto; aspect-ratio: 140 / 100; }
+.wb-title { font: 400 44px "Patrick Hand", "Segoe Print", cursive; fill: #1F2126; }
+.wb-text { font: 400 25px "Patrick Hand", "Segoe Print", cursive; }
+.wb-text.small { font-size: 21px; }
+.wb-text.step { font-size: 22px; font-weight: 700; }
+.wb-text.formula { font-size: 27px; }
+.wb-icon { font-size: 40px; font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif; }
+.wb-stroke { stroke-linecap: round; stroke-linejoin: round; }
+
+/* The piece being drawn: strokes trace themselves, fills wash in, words are written left to right. */
+.wb-piece.drawing .wb-stroke { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wb-draw 750ms ease-in-out var(--d, 0ms) forwards; }
+.wb-piece.drawing .wb-fill { opacity: 0; animation: wb-fade 500ms ease-out calc(var(--d, 0ms) + 450ms) forwards; }
+.wb-piece.drawing text { clip-path: inset(0 100% 0 0); animation: wb-write 650ms ease-out calc(var(--d, 0ms) + 350ms) forwards; }
+.wb-pen {
+  position: absolute; width: 22px; height: 22px; margin: -18px 0 0 -2px; pointer-events: none;
+  transition: left 420ms ease-in-out, top 420ms ease-in-out; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
+}
+@keyframes wb-draw { to { stroke-dashoffset: 0; } }
+@keyframes wb-fade { to { opacity: 1; } }
+@keyframes wb-write { to { clip-path: inset(0 0 0 0); } }
+@keyframes wb-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-piece.drawing .wb-stroke, .wb-piece.drawing .wb-fill, .wb-piece.drawing text { animation: none; stroke-dashoffset: 0; opacity: 1; clip-path: none; }
+  .whiteboard { animation: none; }
+  .wb-pen { display: none; }
+}
+
+/* ---------- Lesson pill: what is being explained, and the sentence being said ---------- */
+
+.pill.lesson { height: auto; min-height: 40px; padding-top: 7px; padding-bottom: 7px; border-radius: 22px; }
+.lesson-text { display: grid; gap: 1px; min-width: 0; }
+.lesson-text .label { font-weight: 600; }
+.lesson-text .said { font-size: 12px; font-weight: 400; color: var(--muted); max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notch-root[data-corner^="middle"] .lesson-text .said { display: none; }

@@ -92,6 +92,7 @@ def answer_payload(ask_id: str, answer: Answer) -> dict[str, Any]:
         "type": "answer",
         "id": ask_id,
         "mode": answer.mode,
+        "title": answer.title,
         "steps": [step.model_dump(exclude_none=True) for step in answer.steps],
     }
 
