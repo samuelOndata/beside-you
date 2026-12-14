@@ -6,4 +6,5 @@ Turns a captured region and a question into **grounded observations**: what is o
 - Output: a description plus a list of elements with normalised boxes (`x, y, w, h` in 0–1).
 - Uses a `VisionProvider`; never calls a model SDK directly.
 
-**M0 goal:** measure how often Qwen3-VL 4B points at the right element on a set of real screenshots.
+`markup.py` draws the user's circle onto the screenshot in red before it goes to the model.
+How well a model points at the right element is measured by [`evals/grounding`](../../../evals/grounding).

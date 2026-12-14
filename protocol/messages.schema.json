@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/samuelOndata/beside-you/protocol/messages.schema.json",
   "title": "Beside You WebSocket messages",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "oneOf": [
     {
       "$ref": "#/$defs/ask"
@@ -11,22 +11,22 @@
       "$ref": "#/$defs/cancel"
     },
     {
-      "$ref": "#/$defs/answerDelta"
+      "$ref": "#/$defs/ping"
     },
     {
-      "$ref": "#/$defs/audioChunk"
+      "$ref": "#/$defs/state"
     },
     {
-      "$ref": "#/$defs/callout"
+      "$ref": "#/$defs/answer"
     },
     {
-      "$ref": "#/$defs/note"
-    },
-    {
-      "$ref": "#/$defs/answerDone"
+      "$ref": "#/$defs/cancelled"
     },
     {
       "$ref": "#/$defs/error"
+    },
+    {
+      "$ref": "#/$defs/pong"
     }
   ],
   "$defs": {
@@ -61,11 +61,79 @@
         }
       }
     },
+    "shape": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "box",
+            "circle",
+            "arrow",
+            "line",
+            "label",
+            "formula"
+          ]
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        },
+        "to_x": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "to_y": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": [
+        "say"
+      ],
+      "properties": {
+        "say": {
+          "type": "string"
+        },
+        "highlight": {
+          "$ref": "#/$defs/box"
+        },
+        "target": {
+          "$ref": "#/$defs/box"
+        },
+        "draw": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shape"
+          }
+        }
+      }
+    },
     "ask": {
       "type": "object",
       "required": [
         "type",
-        "session_id",
+        "id",
         "question",
         "image"
       ],
@@ -73,31 +141,37 @@
         "type": {
           "const": "ask"
         },
-        "session_id": {
-          "type": "string"
+        "id": {
+          "type": "string",
+          "description": "Chosen by the app for each question; echoed in every reply."
         },
         "question": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
         },
         "image": {
           "type": "string",
-          "description": "base64 PNG"
+          "description": "base64 PNG of one screen, longest side at most 1280 px"
         },
-        "region": {
-          "type": "object",
-          "properties": {
-            "x": {
-              "type": "integer"
-            },
-            "y": {
-              "type": "integer"
-            },
-            "width": {
-              "type": "integer"
-            },
-            "height": {
-              "type": "integer"
-            }
+        "loop": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "description": "The user's circle as [x, y] points, fractions (0 to 1) of the screenshot",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
           }
         }
       }
@@ -106,78 +180,96 @@
       "type": "object",
       "required": [
         "type",
-        "session_id"
+        "id"
       ],
       "properties": {
         "type": {
           "const": "cancel"
         },
-        "session_id": {
-          "type": "string"
+        "id": {
+          "type": "string",
+          "description": "Chosen by the app for each question; echoed in every reply."
         }
       }
     },
-    "answerDelta": {
-      "type": "object",
-      "required": [
-        "type",
-        "text"
-      ],
-      "properties": {
-        "type": {
-          "const": "answer.delta"
-        },
-        "text": {
-          "type": "string"
-        }
-      }
-    },
-    "callout": {
-      "type": "object",
-      "required": [
-        "type",
-        "n",
-        "box"
-      ],
-      "properties": {
-        "type": {
-          "const": "callout"
-        },
-        "n": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "box": {
-          "$ref": "#/$defs/box"
-        },
-        "label": {
-          "type": "string"
-        }
-      }
-    },
-    "note": {
-      "type": "object",
-      "required": [
-        "type",
-        "markdown"
-      ],
-      "properties": {
-        "type": {
-          "const": "note"
-        },
-        "markdown": {
-          "type": "string"
-        }
-      }
-    },
-    "answerDone": {
+    "ping": {
       "type": "object",
       "required": [
         "type"
       ],
       "properties": {
         "type": {
-          "const": "answer.done"
+          "const": "ping"
+        }
+      }
+    },
+    "state": {
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "state"
+      ],
+      "properties": {
+        "type": {
+          "const": "state"
+        },
+        "id": {
+          "type": "string",
+          "description": "Chosen by the app for each question; echoed in every reply."
+        },
+        "state": {
+          "enum": [
+            "thinking"
+          ]
+        }
+      }
+    },
+    "answer": {
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "mode",
+        "steps"
+      ],
+      "properties": {
+        "type": {
+          "const": "answer"
+        },
+        "id": {
+          "type": "string",
+          "description": "Chosen by the app for each question; echoed in every reply."
+        },
+        "mode": {
+          "enum": [
+            "explain",
+            "whiteboard",
+            "guide"
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
+      }
+    },
+    "cancelled": {
+      "type": "object",
+      "required": [
+        "type",
+        "id"
+      ],
+      "properties": {
+        "type": {
+          "const": "cancelled"
+        },
+        "id": {
+          "type": "string",
+          "description": "Chosen by the app for each question; echoed in every reply."
         }
       }
     },
@@ -185,38 +277,31 @@
       "type": "object",
       "required": [
         "type",
+        "id",
         "message"
       ],
       "properties": {
         "type": {
           "const": "error"
         },
+        "id": {
+          "type": "string",
+          "description": "Chosen by the app for each question; echoed in every reply."
+        },
         "message": {
-          "type": "string"
+          "type": "string",
+          "description": "Plain words, shown to the user"
         }
       }
     },
-    "audioChunk": {
+    "pong": {
       "type": "object",
       "required": [
-        "type",
-        "data",
-        "format"
+        "type"
       ],
       "properties": {
         "type": {
-          "const": "audio.chunk"
-        },
-        "data": {
-          "type": "string",
-          "description": "base64 audio"
-        },
-        "format": {
-          "type": "string",
-          "enum": [
-            "wav",
-            "pcm16"
-          ]
+          "const": "pong"
         }
       }
     }
