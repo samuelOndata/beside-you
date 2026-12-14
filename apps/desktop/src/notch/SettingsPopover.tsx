@@ -20,13 +20,19 @@ type Props = {
   onClose: () => void;
 };
 
+/** Ready-made keys to click, for when typing a new combination is awkward. */
+export const SUGGESTED_KEYS = ["Ctrl+Shift+Space", "Ctrl+Alt+Space", "F8", "F9"];
+
 export function SettingsPopover({ settings, onChange, error, onError, onClose }: Props) {
   const [recording, setRecording] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   async function setHotkey(hotkey: string) {
+    setSaved(false);
     try {
       onChange(await invoke<SettingsView>("set_hotkey", { hotkey }));
       onError(null);
+      setSaved(true);
     } catch (e) {
       onError(String(e));
     }
@@ -35,9 +41,13 @@ export function SettingsPopover({ settings, onChange, error, onError, onClose }:
   // While recording, the next key combination pressed becomes the talk key.
   useEffect(() => {
     if (!recording) return;
+    setSaved(false);
+    // Take the keys at the window level, so no button reacts to Space or Enter.
+    (document.activeElement as HTMLElement | null)?.blur();
     void getCurrentWindow().setFocus();
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
+      e.stopPropagation();
       if (e.code === "Escape") {
         setRecording(false);
         return;
@@ -47,8 +57,8 @@ export function SettingsPopover({ settings, onChange, error, onError, onClose }:
       setRecording(false);
       void setHotkey(shortcut);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [recording]);
 
   return (
@@ -80,6 +90,17 @@ export function SettingsPopover({ settings, onChange, error, onError, onClose }:
           </button>
         )}
       </div>
+      {!recording && (
+        <div className="suggested">
+          <span className="sub">Or pick one:</span>
+          {SUGGESTED_KEYS.filter((k) => k !== settings.hotkey).map((k) => (
+            <button key={k} className="key-choice" onClick={() => void setHotkey(k)} title={`Use ${k}`}>
+              {keycaps(k).join(" + ")}
+            </button>
+          ))}
+        </div>
+      )}
+      {saved && !error && <p className="saved-text">Saved. Hold {keycaps(settings.hotkey).join(" + ")} to ask.</p>}
       {error && <p className="error-text">{error}</p>}
 
       <hr className="divider" />

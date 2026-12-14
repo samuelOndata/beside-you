@@ -149,6 +149,14 @@ button { font: inherit; color: inherit; }
 .toggle:disabled { cursor: default; }
 .recording { font-size: 13px; color: var(--accent); font-weight: 500; }
 .error-text { color: var(--input-red); font-size: 13px; margin: 0; }
+.saved-text { color: var(--accent); font-size: 13px; margin: 0; }
+.suggested { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.suggested .sub { margin: 0 4px 0 0; }
+.key-choice {
+  border: 1px solid var(--keycap-border); background: var(--keycap-bg); border-radius: 8px;
+  padding: 4px 9px; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.key-choice:hover { border-color: var(--accent); }
 
 /* Tip card */
 .tip { width: 340px; border-radius: 18px; padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 1.4; }
