@@ -11,26 +11,25 @@
 
 | Process | Tech | Responsibility |
 |---|---|---|
-| Desktop app | Tauri 2 (Rust) + React/TypeScript | Global hotkey, region capture, overlay, notes panel, audio playback, keychain access |
-| Backend | Python 3.11+, FastAPI | WebSocket gateway, teaching pipeline, SQLite storage |
+| Desktop app | Tauri 2 (Rust) + React/TypeScript | Notch bar, hold-to-talk key, circling overlay, screenshot, audio playback, keychain access |
+| Backend | Python 3.11+, FastAPI | WebSocket gateway, speech, model calls. Nothing is stored after an answer ends |
 | Ollama | external | Local vision-language model (default: Qwen3-VL 4B) |
 | Piper | external process | Text-to-speech. Called as a subprocess because Piper is GPL and Beside You is Apache-2.0 |
 
 The desktop app starts the backend as a sidecar on `127.0.0.1:8765`.
 
-## The teaching loop
+## How one question flows
 
-1. User presses the hotkey and selects a region (desktop).
-2. User asks by text or push-to-talk; audio is transcribed by `voice.stt`.
-3. Desktop sends `ask` with the image and question ([protocol](../protocol)).
-4. `reasoning` builds a prompt with session context and calls the vision provider.
-5. The model returns an explanation plus element boxes; `reasoning` turns them into:
-   - `answer.delta` text chunks, sent to `voice.tts` sentence by sentence
-   - `callout` events with numbered boxes for the overlay
-   - `note` events for the notebook
-6. `sessions` stores the turn in SQLite.
+1. The user holds the hotkey. The notch says what is happening; the overlay catches the mouse so
+   they can circle something.
+2. On release the desktop app takes one screenshot of that screen. The notch and overlay are
+   excluded from the capture. The image stays in memory.
+3. The user types (or, later, speaks) the question. The app sends `ask` with the image, the
+   question and the circle's points ([protocol](../protocol)).
+4. The backend draws the circle onto the screenshot in red, downscales it and asks the vision
+   provider for one JSON answer: a mode (`explain`, `whiteboard` or `guide`) and 1 to 6 steps.
+   Boxes are fractions (0 to 1) of the screenshot, so they survive downscaling and high-DPI.
+5. The app shows the answer. Esc, or holding the key again, cancels the question in flight.
 
-## Open questions (M0)
-
-- Can a 4B local model return reliable element coordinates, or do we need OCR / UI-tree hints?
-- Coordinate format: normalised 0–1 boxes relative to the captured region (current proposal).
+How reliably a model picks the right mode and points at the right element is measured by
+[`backend/evals/grounding`](../backend/evals/grounding).

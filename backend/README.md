@@ -1,31 +1,39 @@
 # 🧠 Backend
 
-Python FastAPI server that runs the teaching pipeline. The desktop app talks to it over one WebSocket (see [protocol](../protocol)).
+Python FastAPI server that turns a screenshot and a question into an answer. The desktop app starts it and talks to it over one WebSocket (see [protocol](../protocol)).
 
 ## Run
 
 ```bash
-uv sync                    # or: pip install -e ".[dev]"
-uv run beside-you-backend  # serves on http://127.0.0.1:8765
-uv run pytest
+python -m venv .venv
+.venv/Scripts/pip install -e ".[dev]"   # macOS/Linux: .venv/bin/pip
+.venv/Scripts/beside-you-backend        # serves on ws://127.0.0.1:8765/ws
+.venv/Scripts/python -m pytest
+```
+
+Ask it something from a terminal, without the desktop app:
+
+```bash
+.venv/Scripts/python scripts/ask.py screenshot.png "What does this button do?"
 ```
 
 ## Run with Docker
 
-From the repo root: `docker compose up --build` starts this backend with Ollama. See [Develop with Docker](../README.md#-develop-with-docker).
+From the repo root: `docker compose up --build` starts this backend with Ollama.
 
 ## Layout
 
 ```
 src/beside_you/
-├── main.py        # FastAPI app, /health and /ws
+├── main.py        # FastAPI app: /health and /ws
 ├── config.py      # Settings (env vars prefixed BESIDE_YOU_)
-├── vision/        # 👁️ screenshot + question → grounded observations
-├── reasoning/     # 💡 plans the explanation: speech, callouts, notes
-├── voice/         # 🗣️ faster-whisper STT, Piper TTS (subprocess)
-├── notebook/      # 📓 running notes, Markdown export
-├── sessions/      # 🗂️ conversation context, SQLite
+├── evaluation.py  # Scoring used by evals/grounding
+├── reasoning/     # 💡 the answer format and the prompt
+├── vision/        # 👁️ prepares the screenshot, marks the user's circle
+├── voice/         # 🗣️ faster-whisper STT, Piper TTS (separate process)
 └── providers/     # 🔌 Ollama / Claude / OpenAI / Gemini adapters
+evals/grounding/   # how well a model picks the mode and points at the right thing
+scripts/ask.py     # ask the running backend from a terminal
 ```
 
-Each module has its own README. Modules depend on `providers` interfaces, never on a concrete provider.
+Nothing is written to disk: screenshots stay in memory for the length of an answer.
