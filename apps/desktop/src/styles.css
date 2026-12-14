@@ -207,3 +207,15 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .peek *, .peek { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Explain / Ask tile under selected text ---------- */
+
+html[data-window="tile"] #root { padding: 8px; }
+.tile {
+  display: inline-flex; align-items: center; gap: 12px; padding: 6px 12px 6px 6px; border-radius: 14px;
+  opacity: 0; transform: translateY(-4px); transition: opacity 160ms, transform 160ms;
+}
+.tile.shown { opacity: 1; transform: none; }
+.tile .primary { padding: 6px 12px; font-size: 13px; border-radius: 9px; }
+.tile .text-link { font-size: 13px; }
+.helper.quote { font-style: italic; border-left: 3px solid var(--accent); padding-left: 10px; }

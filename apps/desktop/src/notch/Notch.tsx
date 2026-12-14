@@ -16,6 +16,7 @@ import {
   isLastStep,
   reduce,
   statusText,
+  composeQuestion,
   type NotchState,
 } from "../lib/notchState";
 import { keycaps } from "../lib/hotkey";
@@ -39,6 +40,7 @@ const DEFAULT_SETTINGS: SettingsView = {
   notch_corner: "top-center",
   tip_seen: true,
   read_aloud: true,
+  selection_tile: true,
 };
 
 export function Notch() {
@@ -104,6 +106,12 @@ export function Notch() {
       listen<{ loop: Point[] | null }>("loop", ({ payload }) => dispatch({ type: "loop", loop: payload.loop })),
       listen<{ question: string }>("overlay-question", ({ payload }) => send(payload.question)),
       listen("escape", () => stop()),
+      listen<{ text: string; explain: boolean }>("selection", ({ payload }) => {
+        cancelInFlight();
+        setQuestion("");
+        setShowSettings(false);
+        dispatch({ type: "selected", text: payload.text, explain: payload.explain });
+      }),
       listen<string>("hotkey-error", ({ payload }) => {
         setKeyError(payload);
         setShowSettings(true);
@@ -128,6 +136,11 @@ export function Notch() {
         .then(() => input.current?.focus());
     }
   }, [state.phase, state.loop]);
+
+  // The tile's Explain button asks straight away once the screenshot is in.
+  useEffect(() => {
+    if (state.phase === "typing" && state.autoExplain && state.connected) send("");
+  }, [state.phase, state.autoExplain, state.connected]);
 
   // Esc belongs to us only while something is going on.
   useEffect(() => {
@@ -187,7 +200,7 @@ export function Notch() {
 
   function send(text: string) {
     const current = stateRef.current;
-    const q = text.trim();
+    const q = composeQuestion(current, text);
     if (!q || !current.image || current.phase !== "typing") return;
     const askId = crypto.randomUUID();
     const sent = client.current?.send({
@@ -303,14 +316,18 @@ export function Notch() {
                   ref={input}
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
-                  placeholder="Ask about your screen…"
+                  placeholder={state.selection ? "What would you like to know about it?" : "Ask about your screen…"}
                   aria-label="Your question"
                 />
                 <button className="primary" type="submit" disabled={!question.trim() || !state.connected}>
                   Ask
                 </button>
               </form>
-              <p className="helper">I'll use where your pointer was as a hint for "this".</p>
+              {state.selection ? (
+                <p className="helper quote">“{state.selection.length > 160 ? `${state.selection.slice(0, 160)}…` : state.selection}”</p>
+              ) : (
+                <p className="helper">I'll use where your pointer was as a hint for "this".</p>
+              )}
             </>
           )}
 

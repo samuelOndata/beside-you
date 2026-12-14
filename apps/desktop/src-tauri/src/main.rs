@@ -8,6 +8,7 @@
 
 mod capture;
 mod layout;
+mod selection;
 mod settings;
 mod sidecar;
 
@@ -32,6 +33,8 @@ struct Inner {
     monitor: Option<Rect>,
     /// Where the mouse pointer was when they let go, in physical pixels.
     pointer: Option<(f64, f64)>,
+    /// Text the user selected in another app, while the Explain / Ask tile is offered.
+    selected: Option<(String, (f64, f64))>,
 }
 
 struct AppState {
@@ -53,6 +56,7 @@ struct SettingsView {
     notch_corner: String,
     tip_seen: bool,
     read_aloud: bool,
+    selection_tile: bool,
 }
 
 impl SettingsView {
@@ -63,6 +67,7 @@ impl SettingsView {
             notch_corner: s.notch_corner.clone(),
             tip_seen: s.tip_seen,
             read_aloud: s.read_aloud,
+            selection_tile: s.selection_tile,
         }
     }
 }
@@ -232,6 +237,7 @@ fn set_preferences(
     state: State<AppState>,
     tip_seen: Option<bool>,
     read_aloud: Option<bool>,
+    selection_tile: Option<bool>,
 ) -> Result<SettingsView, String> {
     let mut settings = state.settings.lock().unwrap();
     if let Some(v) = tip_seen {
@@ -239,6 +245,9 @@ fn set_preferences(
     }
     if let Some(v) = read_aloud {
         settings.read_aloud = v;
+    }
+    if let Some(v) = selection_tile {
+        settings.selection_tile = v;
     }
     save(&state, &settings)?;
     Ok(SettingsView::of(&settings))
@@ -367,6 +376,128 @@ fn notch_drag_end(app: AppHandle, state: State<AppState>) -> Result<String, Stri
     Ok(corner.to_string())
 }
 
+#[derive(Clone, Serialize)]
+struct SelectionEvent {
+    text: String,
+    explain: bool,
+}
+
+/// The user picked Explain or Ask on the tile: hand the selected text to the notch, which
+/// takes the screenshot and asks.
+#[tauri::command]
+fn tile_choose(app: AppHandle, state: State<AppState>, explain: bool) -> Result<(), String> {
+    hide_tile_window(&app);
+    let (text, at) = state.inner.lock().unwrap().selected.take().ok_or("nothing selected")?;
+    let monitor = monitor_at(&app, at)?;
+    cover(&app, rect_of(&monitor), false)?;
+    {
+        let mut inner = state.inner.lock().unwrap();
+        inner.monitor = Some(rect_of(&monitor));
+        inner.pointer = Some(at);
+    }
+    app.emit_to("notch", "selection", SelectionEvent { text, explain }).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn hide_tile(app: AppHandle, state: State<AppState>) {
+    state.inner.lock().unwrap().selected = None;
+    hide_tile_window(&app);
+}
+
+fn hide_tile_window(app: &AppHandle) {
+    if let Ok(tile) = window(app, "tile") {
+        let _ = tile.hide();
+    }
+}
+
+fn monitor_at(app: &AppHandle, (x, y): (f64, f64)) -> Result<Monitor, String> {
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    monitors
+        .iter()
+        .find(|m| {
+            let r = rect_of(m);
+            x >= r.x as f64 && y >= r.y as f64 && x < (r.x + r.w) as f64 && y < (r.y + r.h) as f64
+        })
+        .or(monitors.first())
+        .cloned()
+        .ok_or_else(|| "no monitor found".into())
+}
+
+/// Place the tile just under where the selection ended, kept on that screen.
+fn show_tile(app: &AppHandle, at: (f64, f64), chars: usize) -> Result<(), String> {
+    let tile = window(app, "tile")?;
+    let monitor = monitor_at(app, at)?;
+    let (r, scale) = (rect_of(&monitor), monitor.scale_factor());
+    let size = tile.outer_size().map_err(|e| e.to_string())?;
+    let (w, h) = (size.width as i32, size.height as i32);
+    let mut x = at.0 as i32 - w / 2;
+    let mut y = at.1 as i32 + (18.0 * scale) as i32;
+    x = x.clamp(r.x + 4, r.x + r.w - w - 4);
+    if y + h > r.y + r.h {
+        y = at.1 as i32 - h - (18.0 * scale) as i32;
+    }
+    tile.set_position(PhysicalPosition::new(x, y)).map_err(|e| e.to_string())?;
+    tile.show().map_err(|e| e.to_string())?;
+    let _ = tile.set_always_on_top(true);
+    let _ = app.emit_to("tile", "tile-show", chars);
+    Ok(())
+}
+
+/// Watch for text selections in other apps and offer the tile. Windows only for now.
+#[cfg(windows)]
+fn watch_selection(app: AppHandle) {
+    use selection::{platform, tidy, Detector, Gesture};
+    std::thread::spawn(move || {
+        let Some(reader) = platform::Reader::new() else {
+            eprintln!("selection tile: accessibility API unavailable");
+            return;
+        };
+        let started = std::time::Instant::now();
+        let mut detector = Detector::default();
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(25));
+            let Ok(p) = app.cursor_position() else { continue };
+            let now = started.elapsed().as_millis() as u64;
+            let Some(gesture) = detector.feed(platform::left_button_down(), p.x, p.y, now) else { continue };
+            let state = app.state::<AppState>();
+            match gesture {
+                Gesture::Press(x, y) => {
+                    // A click anywhere but on the tile puts it away.
+                    let on_tile = window(&app, "tile").ok().filter(|t| t.is_visible().unwrap_or(false)).is_some_and(|t| {
+                        let (Ok(pos), Ok(size)) = (t.outer_position(), t.outer_size()) else { return false };
+                        x >= pos.x as f64 && y >= pos.y as f64
+                            && x < (pos.x + size.width as i32) as f64 && y < (pos.y + size.height as i32) as f64
+                    });
+                    if !on_tile {
+                        state.inner.lock().unwrap().selected = None;
+                        hide_tile_window(&app);
+                    }
+                }
+                Gesture::MaybeSelected(x, y) => {
+                    let enabled = state.settings.lock().unwrap().selection_tile;
+                    let busy = state.inner.lock().unwrap().escape_on;
+                    if !enabled || busy || platform::foreground_is_ours() {
+                        continue;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(120)); // let the app update
+                    let Some(text) = reader.selected_text().and_then(|t| tidy(&t, 2000)) else { continue };
+                    let chars = text.chars().count();
+                    state.inner.lock().unwrap().selected = Some((text, (x, y)));
+                    let handle = app.clone();
+                    let _ = app.run_on_main_thread(move || {
+                        if let Err(e) = show_tile(&handle, (x, y), chars) {
+                            eprintln!("selection tile: {e}");
+                        }
+                    });
+                }
+            }
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn watch_selection(_app: AppHandle) {}
+
 #[tauri::command]
 fn backend_up() -> bool {
     sidecar::backend_is_up()
@@ -423,6 +554,7 @@ fn main() {
             fit_notch(handle.clone(), handle.state::<AppState>(), 260.0, 44.0)?;
             window(&handle, "notch")?.show()?;
             stream_cursor(handle.clone());
+            watch_selection(handle.clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -436,6 +568,8 @@ fn main() {
             fit_notch,
             notch_drag_start,
             notch_drag_end,
+            tile_choose,
+            hide_tile,
             backend_up,
             quit
         ])

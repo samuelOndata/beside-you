@@ -13,6 +13,10 @@ export type NotchState = {
   image: string | null;
   loop: Point[] | null;
   pointer: Point | null;
+  /** Text the user selected in another app and asked about through the tile. */
+  selection: string | null;
+  /** Ask straight away once the screenshot is in (the tile's Explain button). */
+  autoExplain: boolean;
   askId: string | null;
   answer: AnswerMessage | null;
   step: number;
@@ -23,6 +27,7 @@ export type NotchState = {
 export type Action =
   | { type: "pressed" }
   | { type: "released" }
+  | { type: "selected"; text: string; explain: boolean }
   | { type: "loop"; loop: Point[] | null }
   | { type: "captured"; image: string; pointer: Point | null }
   | { type: "captureFailed"; message: string }
@@ -39,6 +44,8 @@ export const initialState: NotchState = {
   image: null,
   loop: null,
   pointer: null,
+  selection: null,
+  autoExplain: false,
   askId: null,
   answer: null,
   step: 0,
@@ -53,6 +60,15 @@ export function reduce(state: NotchState, action: Action): NotchState {
       return { ...initialState, connected: state.connected, phase: "pointing" };
     case "released":
       return state.phase === "pointing" ? { ...state, phase: "looking" } : state;
+    case "selected":
+      if (isBusy(state.phase) && state.phase !== "answer" && state.phase !== "error") return state;
+      return {
+        ...initialState,
+        connected: state.connected,
+        phase: "looking",
+        selection: action.text,
+        autoExplain: action.explain,
+      };
     case "loop":
       return { ...state, loop: action.loop };
     case "captured":
@@ -97,6 +113,7 @@ export function statusText(state: NotchState): string {
     case "looking":
       return "Looking";
     case "typing":
+      if (state.selection) return "Ask about the text you selected";
       return state.loop ? "Ask about what you circled" : "What would you like to know?";
     case "thinking":
       return "Thinking";
@@ -135,4 +152,12 @@ export function isLastStep(state: NotchState): boolean {
 /** Phases where Esc belongs to us. */
 export function isBusy(phase: Phase): boolean {
   return phase !== "idle";
+}
+
+/** The question sent to the model: the user's words, plus the selected text when there is some. */
+export function composeQuestion(state: NotchState, typed: string): string {
+  const q = typed.trim();
+  if (!state.selection) return q;
+  const quoted = `"${state.selection}"`;
+  return q ? `About this text I selected: ${quoted}\n\n${q}` : `Explain this text I selected, simply: ${quoted}`;
 }
