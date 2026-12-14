@@ -260,3 +260,15 @@ html[data-window="tile"] #root { padding: 8px; }
   .wb-shape.current rect, .wb-shape.current ellipse, .wb-shape.current line { animation: none; stroke-dashoffset: 0; }
   .wb-shape.current text, .whiteboard { animation: none; }
 }
+
+/* ---------- Upright bar on the middle of the left or right edge ---------- */
+
+.notch-root[data-corner^="middle"] .pill {
+  flex-direction: column; width: 48px; height: auto; padding: 10px 0 14px; gap: 10px;
+}
+.notch-root[data-corner^="middle"] .pill .label { writing-mode: vertical-rl; line-height: 1.1; padding: 2px 0; }
+.notch-root[data-corner^="middle"] .pill .keycaps { flex-direction: column; }
+.notch-root[data-corner^="middle"] .pill .keycap { writing-mode: vertical-rl; height: auto; padding: 7px 0; width: 26px; }
+.notch-root[data-corner^="middle"] .pill .grip { transform: rotate(90deg); }
+/* Peek holds the top end of the bar: his centre (30 px into his drawing) over the bar's centre. */
+.notch-root[data-corner^="middle"] .perch:has(> .pill) .peek-seat { left: -6px; right: auto; }

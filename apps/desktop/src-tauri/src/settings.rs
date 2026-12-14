@@ -12,7 +12,14 @@ pub const DEFAULT_HOTKEY: &str = "Alt+Space";
 #[cfg(not(target_os = "macos"))]
 pub const DEFAULT_HOTKEY: &str = "Ctrl+Space";
 
-pub const CORNERS: &[&str] = &["top-left", "top-center", "top-right", "bottom-left", "bottom-right"];
+/// Where the notch can sit. On the middle of the left or right edge it stands upright.
+pub const CORNERS: &[&str] =
+    &["top-left", "top-center", "top-right", "middle-left", "middle-right", "bottom-left", "bottom-right"];
+
+/// True for the spots where the bar is vertical.
+pub fn is_upright(corner: &str) -> bool {
+    corner.starts_with("middle-")
+}
 pub const DEFAULT_CORNER: &str = "top-center";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -366,16 +366,15 @@ fn notch_drag_start(app: AppHandle) -> Result<(), String> {
     let monitor = notch_monitor(&notch)?;
     let (scale, rect) = (monitor.scale_factor(), rect_of(&monitor));
     let size = notch.outer_size().map_err(|e| e.to_string())?;
+    // An upright bar is about as tall as the flat one is wide, and 60 px wide with its margin.
+    let (flat_w, flat_h) = (size.width.max(size.height) as i32, size.height.min(size.width) as i32);
+    let upright = ((60.0 * scale) as i32, ((flat_w as f64).min(320.0 * scale)) as i32);
     let spots = settings::CORNERS
         .iter()
         .map(|c| {
-            let (x, y) = layout::place(c, rect, size.width as i32, size.height as i32, scale);
-            (
-                (x - rect.x) as f64 / scale,
-                (y - rect.y) as f64 / scale,
-                size.width as f64 / scale,
-                size.height as f64 / scale,
-            )
+            let (w, h) = if settings::is_upright(c) { upright } else { (flat_w, flat_h) };
+            let (x, y) = layout::place(c, rect, w, h, scale);
+            ((x - rect.x) as f64 / scale, (y - rect.y) as f64 / scale, w as f64 / scale, h as f64 / scale)
         })
         .collect();
     cover(&app, rect, false)?;

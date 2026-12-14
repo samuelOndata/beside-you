@@ -150,18 +150,21 @@ export function Overlay() {
 
       {view.board && <Whiteboard board={view.board} style={boardRect(W, H)} />}
 
-      {spots.map(([x, y, w, h], i) => (
-        <div
-          key={i}
-          className="snap-spot"
-          style={{
-            left: x + NOTCH_WINDOW_PADDING,
-            top: y + NOTCH_WINDOW_PADDING,
-            width: Math.max(w - 2 * NOTCH_WINDOW_PADDING, 40),
-            height: 40,
-          }}
-        />
-      ))}
+      {spots.map(([x, y, w, h], i) => {
+        const upright = h > w; // the spots on the middle of the left and right edges
+        return (
+          <div
+            key={i}
+            className="snap-spot"
+            style={{
+              left: x + NOTCH_WINDOW_PADDING,
+              top: y + NOTCH_WINDOW_PADDING,
+              width: upright ? 40 : Math.max(w - 2 * NOTCH_WINDOW_PADDING, 40),
+              height: upright ? Math.max(h - 2 * NOTCH_WINDOW_PADDING, 40) : 40,
+            }}
+          />
+        );
+      })}
 
       {askPos && (
         <form
