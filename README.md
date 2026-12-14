@@ -39,6 +39,7 @@ And it never takes over. **Beside You is strictly advisory: it never clicks, typ
 | | Feature | What it means for you |
 |---|---|---|
 | 🟣 | **A small notch at the top of the screen** | One bar that says what the app is doing in a few words: Listening, Looking, Thinking, step 1 of 3, Done. No windows to manage. |
+| 🟢 | **Peek, your helper** | A small green character holding on to the top of the notch. His face shows what is happening, and his eyes follow your mouse while you hold the key. |
 | ⌨️ | **Hold to talk** | Hold Ctrl+Space (Option+Space on macOS, changeable), ask, let go. Esc stops everything at any time. |
 | ⭕ | **Circle to point** | While holding the key, drag a loop around a button, a chart or a paragraph. The app sees exactly what you mean. |
 | 📸 | **Looks only when you ask** | One screenshot when you let go of the key, plus one after each click in guide mode. Kept in memory only, never written to disk. |
@@ -155,6 +156,7 @@ Read more in [docs/architecture.md](docs/architecture.md).
 - [x] Notch bar at the top of the screen
 - [x] Hold-to-talk key (Ctrl+Space by default, changeable), Esc to stop
 - [x] Movable notch that snaps to a corner, answers shown one step at a time with a green outline on the real screen
+- [x] Peek, the helper on the notch, with a face for each moment
 - [x] Circle anything on screen while holding the key
 - [x] One screenshot on release, kept in memory only
 - [x] Typed questions answered by a local model (Ollama + Qwen3-VL)
