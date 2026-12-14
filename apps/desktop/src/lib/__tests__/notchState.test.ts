@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { initialState, isBusy, reduce, statusText, type Action, type NotchState } from "../notchState";
+import {
+  currentBox,
+  helperText,
+  initialState,
+  isBusy,
+  isLastStep,
+  reduce,
+  statusText,
+  type Action,
+  type NotchState,
+} from "../notchState";
 
 const run = (actions: Action[], start: NotchState = { ...initialState, connected: true }) =>
   actions.reduce(reduce, start);
@@ -15,10 +25,10 @@ describe("notch flow", () => {
   it("goes hold → release → type → think → answer", () => {
     let s = run([{ type: "pressed" }]);
     expect(s.phase).toBe("pointing");
-    expect(statusText(s, "F8")).toMatch(/Circle/);
+    expect(statusText(s)).toMatch(/Circle/);
     s = run([{ type: "released" }, { type: "loop", loop: [[0.1, 0.1], [0.2, 0.2], [0.1, 0.2]] }], s);
     expect(s.phase).toBe("looking");
-    s = run([{ type: "captured", image: "PNG" }], s);
+    s = run([{ type: "captured", image: "PNG", pointer: null }], s);
     expect(s.phase).toBe("typing");
     s = run([{ type: "submit", askId: "a1" }], s);
     expect(s.phase).toBe("thinking");
@@ -38,7 +48,7 @@ describe("notch flow", () => {
 
   it("ignores replies to an older question", () => {
     const s = run([
-      { type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG" }, { type: "submit", askId: "new" },
+      { type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG", pointer: null }, { type: "submit", askId: "new" },
       { type: "server", message: answer },
     ]);
     expect(s.phase).toBe("thinking");
@@ -49,14 +59,14 @@ describe("notch flow", () => {
   });
 
   it("Esc goes back to idle from anywhere and keeps the connection state", () => {
-    const s = run([{ type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG" }, { type: "escape" }]);
+    const s = run([{ type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG", pointer: null }, { type: "escape" }]);
     expect(s).toEqual({ ...initialState, connected: true });
     expect(isBusy(s.phase)).toBe(false);
   });
 
   it("shows errors in plain words", () => {
     const s = run([
-      { type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG" }, { type: "submit", askId: "e" },
+      { type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG", pointer: null }, { type: "submit", askId: "e" },
       { type: "server", message: { type: "error", id: "e", message: "I can't reach Ollama." } },
     ]);
     expect(s.phase).toBe("error");
@@ -65,14 +75,68 @@ describe("notch flow", () => {
 
   it("losing the backend mid-answer is an error, not a hang", () => {
     const s = run([
-      { type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG" }, { type: "submit", askId: "e" },
+      { type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG", pointer: null }, { type: "submit", askId: "e" },
       { type: "connected", connected: false },
     ]);
     expect(s.phase).toBe("error");
   });
 
   it("says when it is still starting", () => {
-    expect(statusText(initialState, "F8")).toBe("Starting up…");
-    expect(statusText({ ...initialState, connected: true }, "F8")).toBe("Hold F8 to ask");
+    expect(statusText(initialState)).toBe("Starting up…");
+    expect(statusText({ ...initialState, connected: true })).toBe("to ask");
+  });
+
+  it("keeps the pointer position from the screenshot", () => {
+    const s = run([{ type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG", pointer: [0.3, 0.6] }]);
+    expect(s.pointer).toEqual([0.3, 0.6]);
+    expect(statusText(s)).toMatch(/know/);
+  });
+});
+
+describe("one step at a time", () => {
+  const guide = {
+    type: "answer" as const,
+    id: "g",
+    mode: "guide" as const,
+    steps: [
+      { say: "Open the Insert tab.", target: { x: 0.1, y: 0.05, w: 0.05, h: 0.03 } },
+      { say: "Pick Table.", highlight: { x: 0.2, y: 0.1, w: 0.05, h: 0.03 } },
+      { say: "Choose 3 columns." },
+    ],
+  };
+  const answered = () =>
+    run([
+      { type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG", pointer: null },
+      { type: "submit", askId: "g" }, { type: "server", message: guide },
+    ]);
+
+  it("starts on step 1 and outlines its target", () => {
+    const s = answered();
+    expect(s.step).toBe(0);
+    expect(currentBox(s)).toEqual(guide.steps[0].target);
+    expect(helperText(s)).toMatch(/Click it/);
+  });
+
+  it("Next moves forward, then closes after the last step", () => {
+    let s = run([{ type: "next" }], answered());
+    expect(s.step).toBe(1);
+    expect(helperText(s)).toMatch(/outlined/);
+    s = run([{ type: "next" }], s);
+    expect(isLastStep(s)).toBe(true);
+    expect(currentBox(s)).toBeNull();
+    expect(helperText(s)).toBeNull();
+    s = run([{ type: "next" }], s);
+    expect(s.phase).toBe("idle");
+  });
+
+  it("Show all steps toggles the list", () => {
+    const s = run([{ type: "toggleAll" }], answered());
+    expect(s.showAll).toBe(true);
+    expect(run([{ type: "toggleAll" }], s).showAll).toBe(false);
+  });
+
+  it("nothing is outlined outside an answer", () => {
+    expect(currentBox({ ...initialState, connected: true })).toBeNull();
+    expect(run([{ type: "next" }]).phase).toBe("idle");
   });
 });

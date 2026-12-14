@@ -1,4 +1,4 @@
-// TypeScript mirror of /protocol/messages.schema.json (version 0.2.0).
+// TypeScript mirror of /protocol/messages.schema.json (version 0.3.0).
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type Point = [number, number];
@@ -17,7 +17,14 @@ export type Shape = {
 
 export type Step = { say: string; highlight?: Box; target?: Box; draw?: Shape[] };
 
-export type AskMessage = { type: "ask"; id: string; question: string; image: string; loop?: Point[] | null };
+export type AskMessage = {
+  type: "ask";
+  id: string;
+  question: string;
+  image: string;
+  loop?: Point[] | null;
+  pointer?: Point | null;
+};
 export type CancelMessage = { type: "cancel"; id: string };
 export type ClientMessage = AskMessage | CancelMessage | { type: "ping" };
 

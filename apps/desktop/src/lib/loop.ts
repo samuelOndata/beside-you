@@ -40,3 +40,10 @@ export function svgPath(points: Point[]): string {
   if (points.length === 0) return "";
   return points.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 }
+
+/** Bounding box of a loop given in fractions: [left, top, right, bottom]. */
+export function bounds(loop: Point[]): [number, number, number, number] {
+  const xs = loop.map((p) => p[0]);
+  const ys = loop.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}

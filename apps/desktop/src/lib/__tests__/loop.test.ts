@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPoint, MAX_POINTS, pathLength, svgPath, toFractions } from "../loop";
+import { addPoint, bounds, MAX_POINTS, pathLength, svgPath, toFractions } from "../loop";
 import type { Point } from "../protocol";
 
 const square: Point[] = [[100, 100], [300, 100], [300, 300], [100, 300], [100, 110]];
@@ -36,5 +36,11 @@ describe("loop", () => {
   it("draws an SVG path", () => {
     expect(svgPath([[1, 2], [3, 4]])).toBe("M1.0,2.0 L3.0,4.0");
     expect(svgPath([])).toBe("");
+  });
+});
+
+describe("loop bounds", () => {
+  it("returns the box around the loop", () => {
+    expect(bounds([[0.2, 0.3], [0.5, 0.1], [0.4, 0.6]])).toEqual([0.2, 0.1, 0.5, 0.6]);
   });
 });
