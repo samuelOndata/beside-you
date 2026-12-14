@@ -1,34 +1,37 @@
 // Prevents an extra console window on Windows in release.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-//! Beside You desktop shell: the notch bar at the top of the screen, the transparent overlay
-//! for circling, the hold-to-talk key and the one screenshot. It never clicks or types into
-//! other apps: the overlay only draws, and it lets clicks through except while the key is held.
+//! Beside You desktop shell: the notch, the transparent overlay for circling and highlights,
+//! the talk key and the one screenshot. It never clicks or types into other apps: the overlay
+//! only draws, and it lets clicks through except while the key is held or a question is typed
+//! under a circle.
 
 mod capture;
+mod layout;
 mod settings;
 mod sidecar;
 
+use layout::Rect;
 use serde::Serialize;
-use settings::{Settings, HOTKEY_CHOICES};
+use settings::{validate_hotkey, Settings, DEFAULT_HOTKEY};
 use std::path::PathBuf;
 use std::process::Child;
 use std::sync::Mutex;
 use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, RunEvent, State,
-    WebviewWindow,
+    AppHandle, Emitter, LogicalSize, Manager, Monitor, PhysicalPosition, PhysicalSize, RunEvent,
+    State, WebviewWindow,
 };
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
-
-const NOTCH_TOP_MARGIN: i32 = 8;
 
 #[derive(Default)]
 struct Inner {
     hotkey: Option<Shortcut>,
     holding: bool,
     escape_on: bool,
-    /// A physical point on the monitor the user was looking at when they pressed the key.
-    capture_point: (i32, i32),
+    /// The monitor the user was looking at when they pressed the key.
+    monitor: Option<Rect>,
+    /// Where the mouse pointer was when they let go, in physical pixels.
+    pointer: Option<(f64, f64)>,
 }
 
 struct AppState {
@@ -46,41 +49,83 @@ struct HotkeyEvent {
 #[derive(Serialize)]
 struct SettingsView {
     hotkey: String,
-    choices: Vec<&'static str>,
+    default_hotkey: &'static str,
+    notch_corner: String,
+    tip_seen: bool,
+    read_aloud: bool,
+}
+
+impl SettingsView {
+    fn of(s: &Settings) -> Self {
+        Self {
+            hotkey: s.hotkey.clone(),
+            default_hotkey: DEFAULT_HOTKEY,
+            notch_corner: s.notch_corner.clone(),
+            tip_seen: s.tip_seen,
+            read_aloud: s.read_aloud,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct Capture {
+    image: String,
+    /// Mouse pointer as fractions (0 to 1) of the screenshot, if it was on that screen.
+    pointer: Option<(f64, f64)>,
+}
+
+#[derive(Clone, Serialize)]
+struct SnapSpots {
+    /// Spots in the overlay's logical pixels: x, y, w, h.
+    spots: Vec<(f64, f64, f64, f64)>,
 }
 
 fn window(app: &AppHandle, label: &str) -> Result<WebviewWindow, String> {
     app.get_webview_window(label).ok_or_else(|| format!("window {label} missing"))
 }
 
-/// Put the overlay over the monitor under the mouse and make it catch the mouse for circling.
-fn start_holding(app: &AppHandle) -> Result<(), String> {
-    let overlay = window(app, "overlay")?;
+fn rect_of(monitor: &Monitor) -> Rect {
+    let (p, s) = (monitor.position(), monitor.size());
+    Rect { x: p.x, y: p.y, w: s.width as i32, h: s.height as i32 }
+}
+
+fn monitor_under_cursor(app: &AppHandle) -> Result<Monitor, String> {
     let cursor = app.cursor_position().map_err(|e| e.to_string())?;
     let monitors = app.available_monitors().map_err(|e| e.to_string())?;
-    let monitor = monitors
+    monitors
         .iter()
         .find(|m| {
-            let (p, s) = (m.position(), m.size());
-            cursor.x >= p.x as f64
-                && cursor.y >= p.y as f64
-                && cursor.x < (p.x + s.width as i32) as f64
-                && cursor.y < (p.y + s.height as i32) as f64
+            let r = rect_of(m);
+            cursor.x >= r.x as f64
+                && cursor.y >= r.y as f64
+                && cursor.x < (r.x + r.w) as f64
+                && cursor.y < (r.y + r.h) as f64
         })
         .or(monitors.first())
-        .ok_or("no monitor found")?;
-    let (pos, size) = (*monitor.position(), *monitor.size());
-    overlay.set_position(PhysicalPosition::new(pos.x, pos.y)).map_err(|e| e.to_string())?;
-    overlay.set_size(PhysicalSize::new(size.width, size.height)).map_err(|e| e.to_string())?;
-    overlay.set_ignore_cursor_events(false).map_err(|e| e.to_string())?;
+        .cloned()
+        .ok_or_else(|| "no monitor found".into())
+}
+
+/// Cover a monitor with the overlay. `interactive` makes it catch the mouse.
+fn cover(app: &AppHandle, rect: Rect, interactive: bool) -> Result<(), String> {
+    let overlay = window(app, "overlay")?;
+    overlay.set_position(PhysicalPosition::new(rect.x, rect.y)).map_err(|e| e.to_string())?;
+    overlay.set_size(PhysicalSize::new(rect.w as u32, rect.h as u32)).map_err(|e| e.to_string())?;
+    overlay.set_ignore_cursor_events(!interactive).map_err(|e| e.to_string())?;
     overlay.show().map_err(|e| e.to_string())?;
-    // Keep the notch above the overlay.
     if let Ok(notch) = window(app, "notch") {
-        let _ = notch.set_always_on_top(true);
+        let _ = notch.set_always_on_top(true); // keep the notch above the overlay
     }
+    Ok(())
+}
+
+fn start_holding(app: &AppHandle) -> Result<(), String> {
+    let rect = rect_of(&monitor_under_cursor(app)?);
+    cover(app, rect, true)?;
     let state = app.state::<AppState>();
-    state.inner.lock().unwrap().capture_point =
-        (pos.x + size.width as i32 / 2, pos.y + size.height as i32 / 2);
+    let mut inner = state.inner.lock().unwrap();
+    inner.monitor = Some(rect);
+    inner.pointer = None;
     Ok(())
 }
 
@@ -109,7 +154,11 @@ fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, pressed: bool) {
             let _ = app.emit("hotkey", HotkeyEvent { state: "pressed" });
         }
     } else {
-        state.inner.lock().unwrap().holding = false;
+        {
+            let mut inner = state.inner.lock().unwrap();
+            inner.holding = false;
+            inner.pointer = app.cursor_position().ok().map(|p| (p.x, p.y));
+        }
         if let Ok(overlay) = window(app, "overlay") {
             let _ = overlay.set_ignore_cursor_events(true);
         }
@@ -118,7 +167,7 @@ fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, pressed: bool) {
 }
 
 fn register_hotkey(app: &AppHandle, key: &str) -> Result<(), String> {
-    let shortcut: Shortcut = key.parse().map_err(|e| format!("{key}: {e}"))?;
+    let shortcut = validate_hotkey(key)?;
     let state = app.state::<AppState>();
     let old = state.inner.lock().unwrap().hotkey.take();
     if let Some(old) = old {
@@ -126,21 +175,22 @@ fn register_hotkey(app: &AppHandle, key: &str) -> Result<(), String> {
     }
     app.global_shortcut()
         .register(shortcut)
-        .map_err(|e| format!("{key} is already used by another app ({e})"))?;
+        .map_err(|_| format!("{key} is already used by another app. Try another key."))?;
     state.inner.lock().unwrap().hotkey = Some(shortcut);
     Ok(())
 }
 
+fn save(state: &AppState, settings: &Settings) -> Result<(), String> {
+    settings.save(&state.settings_path).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn get_settings(state: State<AppState>) -> SettingsView {
-    SettingsView { hotkey: state.settings.lock().unwrap().hotkey.clone(), choices: HOTKEY_CHOICES.to_vec() }
+    SettingsView::of(&state.settings.lock().unwrap())
 }
 
 #[tauri::command]
 fn set_hotkey(app: AppHandle, state: State<AppState>, hotkey: String) -> Result<SettingsView, String> {
-    if !HOTKEY_CHOICES.contains(&hotkey.as_str()) {
-        return Err(format!("{hotkey} is not one of the offered keys"));
-    }
     let previous = state.settings.lock().unwrap().hotkey.clone();
     if let Err(e) = register_hotkey(&app, &hotkey) {
         let _ = register_hotkey(&app, &previous); // put the old key back
@@ -148,21 +198,47 @@ fn set_hotkey(app: AppHandle, state: State<AppState>, hotkey: String) -> Result<
     }
     let mut settings = state.settings.lock().unwrap();
     settings.hotkey = hotkey;
-    settings.save(&state.settings_path).map_err(|e| e.to_string())?;
-    Ok(SettingsView { hotkey: settings.hotkey.clone(), choices: HOTKEY_CHOICES.to_vec() })
+    save(&state, &settings)?;
+    Ok(SettingsView::of(&settings))
+}
+
+#[tauri::command]
+fn set_preferences(
+    state: State<AppState>,
+    tip_seen: Option<bool>,
+    read_aloud: Option<bool>,
+) -> Result<SettingsView, String> {
+    let mut settings = state.settings.lock().unwrap();
+    if let Some(v) = tip_seen {
+        settings.tip_seen = v;
+    }
+    if let Some(v) = read_aloud {
+        settings.read_aloud = v;
+    }
+    save(&state, &settings)?;
+    Ok(SettingsView::of(&settings))
 }
 
 /// Take the one screenshot of the monitor the user was looking at. Base64 PNG, memory only.
 #[tauri::command]
-async fn capture_screen(state: State<'_, AppState>) -> Result<String, String> {
-    let (x, y) = state.inner.lock().unwrap().capture_point;
-    tauri::async_runtime::spawn_blocking(move || {
-        let image = capture::capture_monitor_at(x, y)?;
+async fn capture_screen(state: State<'_, AppState>) -> Result<Capture, String> {
+    let (monitor, pointer) = {
+        let inner = state.inner.lock().unwrap();
+        (inner.monitor.ok_or("no screen chosen yet")?, inner.pointer)
+    };
+    let pointer = pointer.and_then(|(px, py)| {
+        let fx = (px - monitor.x as f64) / monitor.w as f64;
+        let fy = (py - monitor.y as f64) / monitor.h as f64;
+        ((0.0..=1.0).contains(&fx) && (0.0..=1.0).contains(&fy)).then_some((fx, fy))
+    });
+    let image = tauri::async_runtime::spawn_blocking(move || {
+        let image = capture::capture_monitor_at(monitor.x + monitor.w / 2, monitor.y + monitor.h / 2)?;
         let png = capture::encode_png(image, capture::MAX_SIDE)?;
-        Ok(capture::to_base64(&png))
+        Ok::<_, String>(capture::to_base64(&png))
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())??;
+    Ok(Capture { image, pointer })
 }
 
 /// Esc is only taken over while the app is doing something, so it keeps working elsewhere.
@@ -189,20 +265,81 @@ fn hide_overlay(app: AppHandle) -> Result<(), String> {
     overlay.hide().map_err(|e| e.to_string())
 }
 
-/// Resize the notch to fit its content and keep it centred at the top of the main screen.
+/// Let the overlay take the mouse and keyboard, for the "Ask about this…" box under a circle.
 #[tauri::command]
-fn fit_notch(app: AppHandle, width: f64, height: f64) -> Result<(), String> {
+fn overlay_interactive(app: AppHandle, active: bool) -> Result<(), String> {
+    let overlay = window(&app, "overlay")?;
+    overlay.set_ignore_cursor_events(!active).map_err(|e| e.to_string())?;
+    if active {
+        overlay.set_focus().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn notch_monitor(notch: &WebviewWindow) -> Result<Monitor, String> {
+    notch
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or(notch.primary_monitor().ok().flatten())
+        .ok_or_else(|| "no monitor".into())
+}
+
+/// Resize the notch to fit its content, in its chosen spot.
+#[tauri::command]
+fn fit_notch(app: AppHandle, state: State<AppState>, width: f64, height: f64) -> Result<(), String> {
     let notch = window(&app, "notch")?;
-    let monitor = notch
-        .primary_monitor()
-        .map_err(|e| e.to_string())?
-        .ok_or("no primary monitor")?;
+    let monitor = notch_monitor(&notch)?;
     let scale = monitor.scale_factor();
     notch.set_size(LogicalSize::new(width, height)).map_err(|e| e.to_string())?;
-    let w = (width * scale) as i32;
-    let x = monitor.position().x + (monitor.size().width as i32 - w) / 2;
-    let y = monitor.position().y + (NOTCH_TOP_MARGIN as f64 * scale) as i32;
+    let corner = state.settings.lock().unwrap().notch_corner.clone();
+    let (x, y) =
+        layout::place(&corner, rect_of(&monitor), (width * scale) as i32, (height * scale) as i32, scale);
     notch.set_position(PhysicalPosition::new(x, y)).map_err(|e| e.to_string())
+}
+
+/// The user started dragging the notch: show the five spots it can snap to.
+#[tauri::command]
+fn notch_drag_start(app: AppHandle) -> Result<(), String> {
+    let notch = window(&app, "notch")?;
+    let monitor = notch_monitor(&notch)?;
+    let (scale, rect) = (monitor.scale_factor(), rect_of(&monitor));
+    let size = notch.outer_size().map_err(|e| e.to_string())?;
+    let spots = settings::CORNERS
+        .iter()
+        .map(|c| {
+            let (x, y) = layout::place(c, rect, size.width as i32, size.height as i32, scale);
+            (
+                (x - rect.x) as f64 / scale,
+                (y - rect.y) as f64 / scale,
+                size.width as f64 / scale,
+                size.height as f64 / scale,
+            )
+        })
+        .collect();
+    cover(&app, rect, false)?;
+    let _ = app.emit("snap-spots", SnapSpots { spots });
+    Ok(())
+}
+
+/// The user let go of the notch: snap it to the nearest spot and remember it.
+#[tauri::command]
+fn notch_drag_end(app: AppHandle, state: State<AppState>) -> Result<String, String> {
+    let notch = window(&app, "notch")?;
+    let monitor = notch_monitor(&notch)?;
+    let pos = notch.outer_position().map_err(|e| e.to_string())?;
+    let size = notch.outer_size().map_err(|e| e.to_string())?;
+    let dropped = Rect { x: pos.x, y: pos.y, w: size.width as i32, h: size.height as i32 };
+    let corner = layout::nearest_corner(dropped, rect_of(&monitor), monitor.scale_factor());
+    {
+        let mut settings = state.settings.lock().unwrap();
+        settings.notch_corner = corner.to_string();
+        save(&state, &settings)?;
+    }
+    let (x, y) = layout::place(corner, rect_of(&monitor), dropped.w, dropped.h, monitor.scale_factor());
+    notch.set_position(PhysicalPosition::new(x, y)).map_err(|e| e.to_string())?;
+    let _ = app.emit("snap-spots", SnapSpots { spots: vec![] });
+    Ok(corner.to_string())
 }
 
 #[tauri::command]
@@ -258,17 +395,21 @@ fn main() {
                 let _ = handle.emit("hotkey-error", e);
             }
             window(&handle, "overlay")?.set_ignore_cursor_events(true)?;
-            fit_notch(handle.clone(), 460.0, 64.0)?;
+            fit_notch(handle.clone(), handle.state::<AppState>(), 260.0, 44.0)?;
             window(&handle, "notch")?.show()?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             get_settings,
             set_hotkey,
+            set_preferences,
             capture_screen,
             set_escape,
             hide_overlay,
+            overlay_interactive,
             fit_notch,
+            notch_drag_start,
+            notch_drag_end,
             backend_up,
             quit
         ])

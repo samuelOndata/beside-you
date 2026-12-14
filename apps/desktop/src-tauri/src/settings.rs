@@ -1,42 +1,70 @@
-//! The small settings file: which hold-to-talk key to use. Saved as JSON in the app's
-//! config folder. API keys never go here (they belong in the OS keychain).
+//! The small settings file: talk key, where the notch sits, and a few preferences. Saved as
+//! JSON in the app's config folder. API keys never go here (they belong in the OS keychain).
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
 
-/// Keys offered in the notch. Ctrl+Space is offered but not the default, because on many
-/// Windows setups it switches the keyboard language.
-pub const HOTKEY_CHOICES: &[&str] = &[
-    "Ctrl+Shift+Space",
-    "Alt+Shift+Space",
-    "Ctrl+Alt+Space",
-    "Ctrl+Space",
-    "F8",
-];
+/// Ctrl+Space on Windows and Linux, Option+Space on macOS. Some input-method switchers and
+/// code editors also use it, which is why the key can be changed.
+#[cfg(target_os = "macos")]
+pub const DEFAULT_HOTKEY: &str = "Alt+Space";
+#[cfg(not(target_os = "macos"))]
+pub const DEFAULT_HOTKEY: &str = "Ctrl+Space";
 
-pub const DEFAULT_HOTKEY: &str = "Ctrl+Shift+Space";
+pub const CORNERS: &[&str] = &["top-left", "top-center", "top-right", "bottom-left", "bottom-right"];
+pub const DEFAULT_CORNER: &str = "top-center";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub hotkey: String,
+    pub notch_corner: String,
+    pub tip_seen: bool,
+    pub read_aloud: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { hotkey: DEFAULT_HOTKEY.to_string() }
+        Self {
+            hotkey: DEFAULT_HOTKEY.to_string(),
+            notch_corner: DEFAULT_CORNER.to_string(),
+            tip_seen: false,
+            read_aloud: true,
+        }
     }
 }
 
+/// A talk key must be held with a modifier (Ctrl, Alt, Shift, Win/Cmd), or be a function key,
+/// so it never swallows ordinary typing. Esc is reserved for stopping.
+pub fn validate_hotkey(key: &str) -> Result<Shortcut, String> {
+    let shortcut: Shortcut = key.parse().map_err(|_| format!("{key} is not a key combination"))?;
+    if shortcut.key == Code::Escape {
+        return Err("Esc is used to stop, so it can't be the talk key".into());
+    }
+    let is_function_key = matches!(
+        shortcut.key,
+        Code::F1 | Code::F2 | Code::F3 | Code::F4 | Code::F5 | Code::F6 | Code::F7 | Code::F8
+            | Code::F9 | Code::F10 | Code::F11 | Code::F12
+    );
+    if shortcut.mods == Modifiers::empty() && !is_function_key {
+        return Err("Hold Ctrl, Alt, Shift or the Windows key together with it".into());
+    }
+    Ok(shortcut)
+}
+
 impl Settings {
-    /// Read the settings file. A missing, unreadable or unknown value falls back to defaults.
+    /// Read the settings file. A missing, unreadable or invalid value falls back to defaults.
     pub fn load(path: &Path) -> Self {
         let mut settings: Settings = std::fs::read_to_string(path)
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
-        if !HOTKEY_CHOICES.contains(&settings.hotkey.as_str()) {
+        if validate_hotkey(&settings.hotkey).is_err() {
             settings.hotkey = DEFAULT_HOTKEY.to_string();
+        }
+        if !CORNERS.contains(&settings.notch_corner.as_str()) {
+            settings.notch_corner = DEFAULT_CORNER.to_string();
         }
         settings
     }
@@ -61,30 +89,44 @@ mod tests {
 
     #[test]
     fn missing_file_gives_defaults() {
-        assert_eq!(Settings::load(&temp_file("missing")), Settings::default());
+        let settings = Settings::load(&temp_file("missing"));
+        assert_eq!(settings, Settings::default());
+        assert_eq!(settings.notch_corner, "top-center");
+        assert!(settings.read_aloud && !settings.tip_seen);
     }
 
     #[test]
     fn save_then_load_round_trips() {
         let path = temp_file("roundtrip");
-        let settings = Settings { hotkey: "F8".into() };
+        let settings = Settings {
+            hotkey: "Ctrl+Shift+K".into(),
+            notch_corner: "bottom-right".into(),
+            tip_seen: true,
+            read_aloud: false,
+        };
         settings.save(&path).unwrap();
         assert_eq!(Settings::load(&path), settings);
     }
 
     #[test]
-    fn unknown_hotkey_falls_back_to_default() {
-        let path = temp_file("unknown");
+    fn bad_values_fall_back_to_defaults() {
+        let path = temp_file("bad");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, r#"{"hotkey": "Ctrl+Q"}"#).unwrap();
-        assert_eq!(Settings::load(&path).hotkey, DEFAULT_HOTKEY);
+        std::fs::write(&path, r#"{"hotkey": "Q", "notch_corner": "middle", "tip_seen": true}"#).unwrap();
+        let settings = Settings::load(&path);
+        assert_eq!(settings.hotkey, DEFAULT_HOTKEY);
+        assert_eq!(settings.notch_corner, DEFAULT_CORNER);
+        assert!(settings.tip_seen, "valid fields are kept");
     }
 
     #[test]
-    fn every_choice_parses_as_a_shortcut() {
-        use tauri_plugin_global_shortcut::Shortcut;
-        for choice in HOTKEY_CHOICES {
-            assert!(choice.parse::<Shortcut>().is_ok(), "{choice} should parse");
-        }
+    fn hotkey_rules() {
+        assert!(validate_hotkey(DEFAULT_HOTKEY).is_ok());
+        assert!(validate_hotkey("Ctrl+Shift+Space").is_ok());
+        assert!(validate_hotkey("Alt+KeyA").is_ok());
+        assert!(validate_hotkey("F8").is_ok());
+        assert!(validate_hotkey("A").is_err(), "a plain letter would block typing");
+        assert!(validate_hotkey("Escape").is_err());
+        assert!(validate_hotkey("Ctrl+Nonsense").is_err());
     }
 }
