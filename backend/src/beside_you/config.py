@@ -10,8 +10,7 @@ class Settings(BaseSettings):
     port: int = 8765
     vision_provider: str = "ollama"
     ollama_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "qwen3-vl:4b"
-    database_path: str = "beside_you.db"
+    ollama_model: str = "qwen3-vl:4b-instruct"
 
 
 settings = Settings()

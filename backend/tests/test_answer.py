@@ -1,0 +1,159 @@
+import json
+
+import httpx
+import pytest
+
+from beside_you.evaluation import lands_on, score_case
+from beside_you.providers.base import VisionRequest
+from beside_you.providers.ollama import OllamaVision
+from beside_you.reasoning.answer import AnswerParseError, Box, parse_answer
+
+
+def test_box_from_0_1000_corners() -> None:
+    box = Box.from_corners_1000([100, 200, 300, 600])
+    assert box.x == pytest.approx(0.1)
+    assert box.y == pytest.approx(0.2)
+    assert box.w == pytest.approx(0.2)
+    assert box.h == pytest.approx(0.4)
+
+
+def test_box_fixes_swapped_and_out_of_range_corners() -> None:
+    box = Box.from_corners_1000([300, 1200, 100, -5])
+    assert (box.x, box.y) == (pytest.approx(0.1), 0.0)
+    assert box.w == pytest.approx(0.2)
+    assert box.h == pytest.approx(1.0)
+
+
+def test_parse_guide_answer() -> None:
+    raw = json.dumps(
+        {
+            "mode": "guide",
+            "steps": [
+                {"say": "Click the green play button.", "target": [900, 10, 930, 40]},
+                {"say": "Watch the terminal.", "target": [50, 800, 950, 950]},
+            ],
+        }
+    )
+    answer = parse_answer(raw)
+    assert answer.mode == "guide"
+    assert len(answer.steps) == 2
+    assert answer.first_box is not None
+    assert answer.first_box.x == pytest.approx(0.9)
+
+
+def test_parse_tolerates_fences_thinking_and_bbox_2d() -> None:
+    raw = (
+        "<think>hmm</think>Here you go:\n```json\n"
+        '{"mode": "Explain", "steps": [{"say": "This is the spike.", '
+        '"highlight": {"bbox_2d": [10, 10, 20, 20]}}]}\n```'
+    )
+    answer = parse_answer(raw)
+    assert answer.mode == "explain"
+    assert answer.steps[0].highlight is not None
+
+
+def test_parse_whiteboard_keeps_known_shapes_only() -> None:
+    raw = json.dumps(
+        {
+            "mode": "whiteboard",
+            "steps": [
+                {
+                    "say": "Money grows on its growth.",
+                    "draw": [
+                        {"kind": "box", "x": 10, "y": 10, "w": 20, "h": 10, "text": "100"},
+                        {"kind": "spiral"},
+                        {"kind": "arrow", "x": 30, "y": 15, "to_x": 50, "to_y": 15},
+                    ],
+                }
+            ],
+        }
+    )
+    answer = parse_answer(raw)
+    assert [s.kind for s in answer.steps[0].draw] == ["box", "arrow"]
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["no json here", '{"mode": "dance", "steps": [{"say": "x"}]}', '{"mode": "guide", "steps": []}'],
+)
+def test_parse_rejects_bad_output(raw: str) -> None:
+    with pytest.raises(AnswerParseError):
+        parse_answer(raw)
+
+
+def test_degenerate_box_is_dropped() -> None:
+    answer = parse_answer('{"mode": "explain", "steps": [{"say": "hi", "highlight": [5, 5, 5, 5]}]}')
+    assert answer.steps[0].highlight is None
+
+
+def test_lands_on() -> None:
+    expected = Box(x=0.5, y=0.5, w=0.1, h=0.1)
+    assert lands_on(Box(x=0.52, y=0.52, w=0.02, h=0.02), expected)  # centre inside
+    assert lands_on(Box(x=0.48, y=0.48, w=0.14, h=0.14), expected)  # big overlap
+    assert not lands_on(Box(x=0.1, y=0.1, w=0.05, h=0.05), expected)
+
+
+def test_score_guide_uses_first_target_only() -> None:
+    expected = Box(x=0.5, y=0.5, w=0.1, h=0.1)
+    answer = parse_answer(
+        '{"mode": "guide", "steps": [{"say": "a", "target": [0, 0, 50, 50]},'
+        '{"say": "b", "target": [510, 510, 590, 590]}]}'
+    )
+    score = score_case(answer, "guide", expected)
+    assert score.mode_ok and not score.pointing_ok
+
+
+def test_score_explain_accepts_any_highlight() -> None:
+    expected = Box(x=0.5, y=0.5, w=0.1, h=0.1)
+    answer = parse_answer(
+        '{"mode": "explain", "steps": [{"say": "a", "highlight": [0, 0, 50, 50]},'
+        '{"say": "b", "highlight": [510, 510, 590, 590]}]}'
+    )
+    assert score_case(answer, "explain", expected).pointing_ok
+
+
+def test_score_whiteboard_needs_a_drawing() -> None:
+    drawn = parse_answer(
+        '{"mode": "whiteboard", "steps": [{"say": "a", "draw": [{"kind": "label", "text": "x"}]}]}'
+    )
+    talk_only = parse_answer('{"mode": "whiteboard", "steps": [{"say": "a"}]}')
+    assert score_case(drawn, "whiteboard", None).pointing_ok
+    assert not score_case(talk_only, "whiteboard", None).pointing_ok
+    assert not score_case(None, "whiteboard", None).mode_ok
+
+
+async def test_ollama_adapter_sends_image_and_schema() -> None:
+    seen: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.update(json.loads(request.content))
+        return httpx.Response(
+            200,
+            json={"message": {"content": '{"mode": "guide", "steps": [{"say": "Click Run.", "target": [1,1,9,9]}]}'}},
+        )
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = OllamaVision(url="http://ollama.test", model="qwen3-vl:4b", client=client)
+    answer = await provider.answer(VisionRequest(image_png=b"\x89PNG", question="How do I run this?", circled=True))
+    await provider.aclose()
+
+    assert answer.mode == "guide"
+    assert seen["model"] == "qwen3-vl:4b"
+    assert seen["stream"] is False and seen["think"] is False
+    assert seen["format"]["required"] == ["mode", "steps"]
+    user = seen["messages"][-1]
+    assert user["images"] and "circled" in user["content"]
+
+
+async def test_ollama_adapter_streams_chunks() -> None:
+    lines = [
+        {"message": {"content": '{"mode": '}, "done": False},
+        {"message": {"content": '"explain"}'}, "done": False},
+        {"message": {"content": ""}, "done": True},
+    ]
+    body = "\n".join(json.dumps(line) for line in lines)
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, text=body)))
+    provider = OllamaVision(url="http://ollama.test", client=client)
+    chunks = [c async for c in provider.stream(VisionRequest(image_png=b"x", question="q"))]
+    await provider.aclose()
+    assert "".join(chunks) == '{"mode": "explain"}'
