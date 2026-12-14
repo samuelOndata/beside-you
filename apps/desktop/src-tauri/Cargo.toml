@@ -12,4 +12,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# TODO(M1): tauri-plugin-global-shortcut, xcap (screen capture), keyring
+tauri-plugin-global-shortcut = "2.4.1"
+xcap = "0.10.1"
+base64 = "0.23.1"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
