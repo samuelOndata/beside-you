@@ -30,6 +30,13 @@ question is about what is inside it.
 """
 
 
-def user_prompt(question: str, circled: bool = False) -> str:
-    hint = " (I circled the part I mean in red.)" if circled else ""
+def user_prompt(question: str, circled: bool = False, pointer: tuple[float, float] | None = None) -> str:
+    """The user's words plus where they pointed: a red circle, or failing that the mouse pointer."""
+    if circled:
+        hint = " (I circled the part I mean in red.)"
+    elif pointer is not None:
+        x, y = (round(min(max(v, 0.0), 1.0) * 1000) for v in pointer)
+        hint = f" (My mouse pointer is at [{x}, {y}] on the 0-1000 scale, near what I mean.)"
+    else:
+        hint = ""
     return f"{question.strip()}{hint}"

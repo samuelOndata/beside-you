@@ -78,6 +78,16 @@ def test_ask_gets_thinking_then_answer(fake) -> None:
     assert provider.requests[0].image_png.startswith(b"\x89PNG")
 
 
+def test_pointer_is_passed_on_when_nothing_is_circled(fake) -> None:
+    provider = FakeProvider()
+    with fake(provider).websocket_connect("/ws") as ws:
+        ws.send_json(ask(pointer=[0.25, 0.75]))
+        ws.receive_json()
+        ws.receive_json()
+    assert provider.requests[0].pointer == (0.25, 0.75)
+    assert provider.requests[0].circled is False
+
+
 def test_cancel_stops_the_question(fake) -> None:
     with fake(FakeProvider(delay=5)).websocket_connect("/ws") as ws:
         ws.send_json(ask())

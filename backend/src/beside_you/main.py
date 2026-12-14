@@ -48,6 +48,7 @@ class Ask(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     image: str
     loop: list[tuple[float, float]] | None = None
+    pointer: tuple[float, float] | None = None
 
 
 def friendly_error(exc: BaseException, model: str) -> str:
@@ -77,7 +78,9 @@ async def handle_ask(socket: WebSocket, ask: Ask, provider: AnswerProvider) -> N
     await socket.send_json({"type": "state", "id": ask.id, "state": "thinking"})
     try:
         png = await asyncio.to_thread(prepare_screenshot, ask.image, ask.loop)
-        request = VisionRequest(image_png=png, question=ask.question, circled=bool(ask.loop))
+        request = VisionRequest(
+            image_png=png, question=ask.question, circled=bool(ask.loop), pointer=ask.pointer
+        )
         answer = await provider.answer(request)
     except asyncio.CancelledError:
         raise

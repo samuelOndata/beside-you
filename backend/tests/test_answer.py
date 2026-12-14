@@ -122,6 +122,14 @@ def test_score_whiteboard_needs_a_drawing() -> None:
     assert not score_case(None, "whiteboard", None).mode_ok
 
 
+def test_prompt_hints() -> None:
+    from beside_you.reasoning.prompt import user_prompt
+
+    assert "circled" in user_prompt("What is this?", circled=True, pointer=(0.5, 0.5))
+    assert "[250, 750]" in user_prompt("What is this?", pointer=(0.25, 0.75))
+    assert user_prompt(" Why? ") == "Why?"
+
+
 async def test_ollama_adapter_sends_image_and_schema() -> None:
     seen: dict = {}
 

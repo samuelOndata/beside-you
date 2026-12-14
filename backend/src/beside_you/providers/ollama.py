@@ -36,7 +36,7 @@ class OllamaVision:
         messages.append(
             {
                 "role": "user",
-                "content": user_prompt(request.question, request.circled),
+                "content": user_prompt(request.question, request.circled, request.pointer),
                 "images": [image_b64],
             }
         )

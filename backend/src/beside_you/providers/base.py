@@ -11,6 +11,7 @@ class VisionRequest:
     question: str
     context: list[dict[str, str]] = field(default_factory=list)  # earlier turns
     circled: bool = False  # the user drew a loop on the screenshot
+    pointer: tuple[float, float] | None = None  # mouse pointer, fractions of the screenshot
 
 
 class VisionProvider(Protocol):
