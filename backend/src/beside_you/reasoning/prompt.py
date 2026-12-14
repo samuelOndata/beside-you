@@ -14,13 +14,15 @@ first target must be visible now; later targets are your best guess.
 or any idea. You teach it out loud while drawing on a small whiteboard: each step's "say" \
 is spoken while that step's "draw" shapes appear. Draw a simple diagram that makes the \
 idea click (parts, flows, causes, a formula), not a copy of the screen. \
-Each step's "draw" adds 1 to 4 NEW shapes to a 100x100 board (earlier steps stay drawn): \
+Each step's "draw" adds 1 to 4 NEW shapes to a separate 100x100 board (earlier steps stay \
+drawn). Board positions go from 0 to 100: they are NOT screenshot positions. \
 {"kind":"box","x":10,"y":20,"w":30,"h":15,"text":"Sea"}, \
 {"kind":"circle","x":60,"y":20,"w":20,"h":20,"text":"Cloud"}, \
 {"kind":"arrow","x":40,"y":27,"to_x":60,"to_y":30}, {"kind":"line",...same as arrow}, \
 {"kind":"label","x":10,"y":60,"text":"Evaporation"}, {"kind":"formula","x":10,"y":80,"text":"rain = cooled vapour"}. \
 x and y are the top-left corner. These are only examples of the format: draw what fits \
-THIS question. Use short labels only, and keep shapes from overlapping.
+THIS question. Labels are 1 to 3 words. Spread the shapes over the board and keep them \
+from overlapping.
 
 Rules:
 - 2 to 5 steps. Each "say" is one or two short, warm, spoken sentences using "you" and "we". \

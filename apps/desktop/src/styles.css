@@ -281,6 +281,6 @@ html[data-window="tile"] #root { padding: 8px; }
 @keyframes speak-pulse { 0%, 100% { transform: scale(0.8); opacity: 0.6; } 50% { transform: scale(1.25); opacity: 1; } }
 .notch-root[data-corner^="middle"] .pill-actions { flex-direction: column; align-items: center; margin: 0; }
 .notch-root[data-corner^="middle"] .pill-actions .text-link { writing-mode: vertical-rl; }
-.whiteboard .wb-caption { margin: 8px 2px 0; font-size: 13px; line-height: 1.4; color: var(--muted); min-height: 2.8em; }
+.whiteboard .wb-caption { margin: 10px 2px 0; font-size: 15px; font-weight: 500; line-height: 1.45; color: var(--text); min-height: 2.9em; }
 @media (prefers-reduced-motion: reduce) { .speaking-dot { animation: none; } }
 .overlay svg.loop-faded path { opacity: 0.35; transition: opacity 400ms; }

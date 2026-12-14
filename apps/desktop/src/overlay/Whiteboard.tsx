@@ -6,6 +6,11 @@ import type { Shape } from "../lib/protocol";
 
 const clamp = (v: number | undefined | null, lo = 0, hi = 100) => Math.min(Math.max(Number(v) || 0, lo), hi);
 
+/** Squeeze a label into `room` board units when it would not fit (text is ~2.3 units a letter). */
+function fitText(text: string, room: number): { textLength?: number; lengthAdjust?: "spacingAndGlyphs" } {
+  return text.length * 2.3 > room && room > 4 ? { textLength: room, lengthAdjust: "spacingAndGlyphs" } : {};
+}
+
 function ShapeView({ shape, current }: { shape: Shape; current: boolean }): ReactElement | null {
   const x = clamp(shape.x);
   const y = clamp(shape.y);
@@ -21,7 +26,7 @@ function ShapeView({ shape, current }: { shape: Shape; current: boolean }): Reac
         <g className={cls}>
           <rect x={x} y={y} width={bw} height={bh} rx={2} pathLength={1} />
           {text && (
-            <text x={x + bw / 2} y={y + bh / 2} textAnchor="middle" dominantBaseline="central">
+            <text x={x + bw / 2} y={y + bh / 2} textAnchor="middle" dominantBaseline="central" {...fitText(text, bw - 3)}>
               {text}
             </text>
           )}
@@ -35,7 +40,7 @@ function ShapeView({ shape, current }: { shape: Shape; current: boolean }): Reac
         <g className={cls}>
           <ellipse cx={x + cw / 2} cy={y + ch / 2} rx={cw / 2} ry={ch / 2} pathLength={1} />
           {text && (
-            <text x={x + cw / 2} y={y + ch / 2} textAnchor="middle" dominantBaseline="central">
+            <text x={x + cw / 2} y={y + ch / 2} textAnchor="middle" dominantBaseline="central" {...fitText(text, cw - 3)}>
               {text}
             </text>
           )}
@@ -67,7 +72,7 @@ function ShapeView({ shape, current }: { shape: Shape; current: boolean }): Reac
     case "label":
       return text ? (
         <g className={cls}>
-          <text x={x} y={y} dominantBaseline="hanging" className="fill">
+          <text x={x} y={y} dominantBaseline="hanging" className="fill" {...fitText(text, 100 - x)}>
             {text}
           </text>
         </g>
@@ -75,7 +80,7 @@ function ShapeView({ shape, current }: { shape: Shape; current: boolean }): Reac
     case "formula":
       return text ? (
         <g className={cls}>
-          <text x={x} y={y} dominantBaseline="hanging" className="fill formula">
+          <text x={x} y={y} dominantBaseline="hanging" className="fill formula" {...fitText(text, (100 - x) * 0.85)}>
             {text}
           </text>
         </g>

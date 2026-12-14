@@ -165,3 +165,24 @@ async def test_ollama_adapter_streams_chunks() -> None:
     chunks = [c async for c in provider.stream(VisionRequest(image_png=b"x", question="q"))]
     await provider.aclose()
     assert "".join(chunks) == '{"mode": "explain"}'
+
+
+def test_drawing_in_screen_units_is_fitted_onto_the_board() -> None:
+    answer = parse_answer(
+        '{"mode": "explain", "steps": ['
+        '{"say": "a", "draw": [{"kind": "box", "x": 220, "y": 280, "w": 300, "h": 40, "text": "Mouth"}]},'
+        '{"say": "b", "draw": [{"kind": "arrow", "x": 220, "y": 320, "to_x": 380, "to_y": 560}]}]}'
+    )
+    shapes = [s for step in answer.steps for s in step.draw]
+    for s in shapes:
+        for v in (s.x, s.y, s.x + s.w, s.y + s.h, s.to_x or 0, s.to_y or 0):
+            assert 0 <= v <= 100
+    box, arrow = shapes
+    assert box.x == 4 and box.y == 4  # top-left of the drawing goes to the board's corner
+    assert arrow.x == box.x  # layout kept
+
+
+def test_drawing_already_on_the_board_is_left_alone() -> None:
+    answer = parse_answer('{"mode": "explain", "steps": [{"say": "a", "draw": [{"kind": "box", "x": 10, "y": 20, "w": 30, "h": 15}]}]}')
+    box = answer.steps[0].draw[0]
+    assert (box.x, box.y, box.w, box.h) == (10, 20, 30, 15)

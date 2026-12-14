@@ -222,4 +222,43 @@ def parse_answer(text: str) -> Answer:
     steps = [s for s in steps if s.say or s.box or s.draw]
     if not steps:
         raise AnswerParseError("no usable steps")
+    fit_drawing(steps)
     return Answer(mode=mode, steps=steps)  # type: ignore[arg-type]
+
+
+BOARD_MARGIN = 4.0
+
+
+def fit_drawing(steps: list[Step]) -> None:
+    """Make sure the whole drawing lands on the 0-100 board.
+
+    Small models sometimes draw in screenshot coordinates (0-1000) or off the edge. When any
+    shape falls outside the board, the drawing of every step is scaled and moved as one, so
+    it keeps its layout and proportions.
+    """
+    shapes = [shape for step in steps for shape in step.draw]
+    xs: list[float] = []
+    ys: list[float] = []
+    for s in shapes:
+        xs += [s.x, s.x + s.w]
+        ys += [s.y, s.y + s.h]
+        if s.to_x is not None:
+            xs.append(s.to_x)
+        if s.to_y is not None:
+            ys.append(s.to_y)
+    if not xs or not ys:
+        return
+    lo_x, hi_x, lo_y, hi_y = min(xs), max(xs), min(ys), max(ys)
+    if lo_x >= 0 and lo_y >= 0 and hi_x <= 100 and hi_y <= 100:
+        return
+    span = max(hi_x - lo_x, hi_y - lo_y, 1.0)
+    scale = (100 - 2 * BOARD_MARGIN) / span
+    for s in shapes:
+        s.x = round(BOARD_MARGIN + (s.x - lo_x) * scale, 2)
+        s.y = round(BOARD_MARGIN + (s.y - lo_y) * scale, 2)
+        s.w = round(s.w * scale, 2)
+        s.h = round(s.h * scale, 2)
+        if s.to_x is not None:
+            s.to_x = round(BOARD_MARGIN + (s.to_x - lo_x) * scale, 2)
+        if s.to_y is not None:
+            s.to_y = round(BOARD_MARGIN + (s.to_y - lo_y) * scale, 2)
