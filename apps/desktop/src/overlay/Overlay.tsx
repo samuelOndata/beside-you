@@ -12,10 +12,22 @@ import { addPoint, bounds, svgPath, toFractions } from "../lib/loop";
 import type { OverlayView } from "../notch/Notch";
 import { Whiteboard } from "./Whiteboard";
 
-/** Where the whiteboard sits: right of centre, as large as fits comfortably. */
-function boardRect(W: number, H: number) {
-  const size = Math.round(Math.max(260, Math.min(460, H * 0.6, W * 0.4)));
-  return { left: W - size - 48, top: Math.max(24, Math.round((H - size - 44) / 2)), width: size };
+/**
+ * Where the whiteboard sits: on the side of the screen away from what the user circled
+ * (right by default), as large as fits comfortably, without covering their circle.
+ */
+function boardRect(W: number, H: number, loop: Point[] | null) {
+  const size = Math.round(Math.max(260, Math.min(460, H * 0.58, W * 0.38)));
+  let onLeft = false;
+  if (loop && loop.length) {
+    const [l, , r] = bounds(loop);
+    onLeft = (l + r) / 2 > 0.5;
+  }
+  return {
+    left: onLeft ? 48 : W - size - 48,
+    top: Math.max(24, Math.round((H - size - 100) / 2)),
+    width: size,
+  };
 }
 
 const INPUT_RED = "#E5484D";
@@ -66,7 +78,7 @@ export function Overlay() {
     ? view.box
     : view.board
       ? (() => {
-          const r = boardRect(window.innerWidth, window.innerHeight);
+          const r = boardRect(window.innerWidth, window.innerHeight, view.loop);
           return {
             x: r.left / window.innerWidth,
             y: r.top / window.innerHeight,
@@ -122,7 +134,7 @@ export function Overlay() {
       }}
       onMouseUp={() => (drawing.current = false)}
     >
-      <svg>
+      <svg className={view.phase === "answer" ? "loop-faded" : undefined}>
         <path
           d={svgPath(points)}
           fill="none"
@@ -148,7 +160,7 @@ export function Overlay() {
         </div>
       ))}
 
-      {view.board && <Whiteboard board={view.board} style={boardRect(W, H)} />}
+      {view.board && <Whiteboard board={view.board} style={boardRect(W, H, view.loop)} />}
 
       {spots.map(([x, y, w, h], i) => {
         const upright = h > w; // the spots on the middle of the left and right edges

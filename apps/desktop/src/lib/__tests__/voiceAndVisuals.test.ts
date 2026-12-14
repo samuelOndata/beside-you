@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { board, initialState, marks, reduce, simplerQuestion, type Action, type NotchState } from "../notchState";
+import { board, initialState, isLesson, marks, readingTime, reduce, simplerQuestion, type Action, type NotchState } from "../notchState";
 import { pickVoice } from "../speech";
 import type { AnswerMessage } from "../protocol";
 
@@ -42,37 +42,46 @@ describe("spoken questions", () => {
   });
 });
 
-describe("numbered marks", () => {
-  const steps = [{ say: "one", highlight: box(0.1) }, { say: "two" }, { say: "three", highlight: box(0.5) }];
+describe("explanations play as a lesson", () => {
+  const steps = [
+    { say: "one", highlight: box(0.1), draw: [{ kind: "box" as const, x: 10, y: 10, w: 20, h: 10, text: "P" }] },
+    { say: "two", draw: [{ kind: "arrow" as const, x: 30, y: 15, to_x: 60, to_y: 15 }] },
+  ];
 
-  it("show every highlight when explaining, the current one first-class", () => {
+  it("draw on the board step by step, with no outlines on the screen", () => {
     const s = answered({ mode: "explain", steps });
-    expect(marks(s)).toEqual([
-      { n: 1, box: box(0.1), current: true },
-      { n: 3, box: box(0.5), current: false },
-    ]);
-    expect(marks(run([{ type: "next" }, { type: "next" }], s)).map((m) => m.current)).toEqual([false, true]);
+    expect(isLesson(s)).toBe(true);
+    expect(marks(s)).toEqual([]);
+    expect(board(s)).toMatchObject({ step: 0, caption: "one" });
+    const next = run([{ type: "advance" }], s);
+    expect(board(next)?.layers.map((l) => l[0].kind)).toEqual(["box", "arrow"]);
   });
 
-  it("show only the next control when guiding", () => {
-    const s = answered({ mode: "guide", steps: [{ say: "a", target: box(0.2) }, { say: "b", target: box(0.6) }] });
-    expect(marks(run([{ type: "next" }], s))).toEqual([{ n: 2, box: box(0.6), current: true }]);
+  it("stop at the end and keep the board, and Replay starts again", () => {
+    const end = run([{ type: "advance" }, { type: "advance" }], answered({ mode: "explain", steps }));
+    expect(end.finished).toBe(true);
+    expect(end.phase).toBe("answer");
+    expect(board(end)?.layers).toHaveLength(2);
+    const again = reduce(end, { type: "restart" });
+    expect([again.step, again.finished, again.replay]).toEqual([0, false, 1]);
+  });
+
+  it("treat older whiteboard answers the same way", () => {
+    expect(isLesson(answered({ mode: "whiteboard", steps }))).toBe(true);
+  });
+
+  it("give silent readers time to read each step", () => {
+    expect(readingTime("short")).toBe(2500);
+    expect(readingTime("x".repeat(100))).toBe(6000);
   });
 });
 
-describe("whiteboard", () => {
-  it("builds up step by step", () => {
-    const s = answered({
-      mode: "whiteboard",
-      steps: [
-        { say: "a", draw: [{ kind: "box", x: 10, y: 10, w: 20, h: 10, text: "P" }] },
-        { say: "b", draw: [{ kind: "arrow", x: 30, y: 15, to_x: 60, to_y: 15 }] },
-      ],
-    });
-    expect(board(s)?.layers).toHaveLength(1);
-    const next = run([{ type: "next" }], s);
-    expect(board(next)?.layers.map((l) => l[0].kind)).toEqual(["box", "arrow"]);
-    expect(board(answered({ mode: "explain", steps: [{ say: "x" }] }))).toBeNull();
+describe("guiding through a task", () => {
+  it("rings only the next control, one step at a time, with no board", () => {
+    const s = answered({ mode: "guide", steps: [{ say: "a", target: box(0.2) }, { say: "b", target: box(0.6) }] });
+    expect(isLesson(s)).toBe(false);
+    expect(board(s)).toBeNull();
+    expect(marks(run([{ type: "next" }], s))).toEqual([{ n: 2, box: box(0.6), current: true }]);
   });
 });
 

@@ -10,11 +10,10 @@ Pick exactly one mode:
 "where do I click to...", "help me add/change/turn on..."). Give the steps in order. \
 Each step's "target" is the box of the control they must click for that step. Only the \
 first target must be visible now; later targets are your best guess.
-- "explain": the user asks what something already visible on screen means or does \
-("what is this?", "what does this chart show?", "why is this red?"). Each step's \
-"highlight" is the box of the thing that sentence talks about.
-- "whiteboard": the user asks about an idea that is NOT shown on screen and is best \
-taught with a small drawing ("what is compound interest?", "how does X work in general?"). \
+- "explain": for everything else: what something on screen means (often what they circled), \
+or any idea. You teach it out loud while drawing on a small whiteboard: each step's "say" \
+is spoken while that step's "draw" shapes appear. Draw a simple diagram that makes the \
+idea click (parts, flows, causes, a formula), not a copy of the screen. \
 Each step's "draw" adds 1 to 4 NEW shapes to a 100x100 board (earlier steps stay drawn): \
 {"kind":"box","x":10,"y":20,"w":30,"h":15,"text":"Sea"}, \
 {"kind":"circle","x":60,"y":20,"w":20,"h":20,"text":"Cloud"}, \
@@ -32,7 +31,7 @@ tightly around the element itself.
 - If a red hand-drawn loop is on the screenshot, the user circled that area: their \
 question is about what is inside it.
 - Reply with JSON only:
-{"mode": "...", "steps": [{"say": "...", "highlight": [x1,y1,x2,y2]}]}
+{"mode": "explain", "steps": [{"say": "...", "draw": [...]}]}  or  {"mode": "guide", "steps": [{"say": "...", "target": [x1,y1,x2,y2]}]}
 """
 
 

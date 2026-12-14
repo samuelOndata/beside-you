@@ -2,6 +2,8 @@
 //
 // idle → (hold key) pointing → (release) looking → typing → (Enter) thinking → answer
 // A spoken question skips typing: looking → thinking, and the backend says what it heard.
+// Guiding through a task goes one step at a time (Next). Any other answer plays by itself:
+// the voice talks while the whiteboard draws, step after step ("advance"), until finished.
 // In the answer, the user moves one step at a time. Esc from anywhere goes back to idle.
 // Errors show a message until Esc or the next question.
 import type { AnswerMessage, Box, Point, ServerMessage, Shape, Step } from "./protocol";
@@ -27,6 +29,10 @@ export type NotchState = {
   notice: string | null;
   answer: AnswerMessage | null;
   step: number;
+  /** An explanation has played to the end (the board stays until closed). */
+  finished: boolean;
+  /** Bumped by Repeat so the explanation plays again from the start. */
+  replay: number;
   showAll: boolean;
   error: string | null;
 };
@@ -42,6 +48,8 @@ export type Action =
   | { type: "server"; message: ServerMessage }
   | { type: "connected"; connected: boolean }
   | { type: "next" }
+  | { type: "advance" }
+  | { type: "restart" }
   | { type: "toggleAll" }
   | { type: "escape" };
 
@@ -59,6 +67,8 @@ export const initialState: NotchState = {
   notice: null,
   answer: null,
   step: 0,
+  finished: false,
+  replay: 0,
   showAll: false,
   error: null,
 };
@@ -102,7 +112,7 @@ export function reduce(state: NotchState, action: Action): NotchState {
         return { ...state, asked: m.text, language: m.language ?? null };
       }
       // The screenshot is kept (in memory) until the answer is closed, for "Simpler".
-      if (m.type === "answer") return { ...state, phase: "answer", answer: m, step: 0, showAll: false };
+      if (m.type === "answer") return { ...state, phase: "answer", answer: m, step: 0, showAll: false, finished: false };
       if (m.type === "error") return { ...state, phase: "error", error: m.message, image: null };
       return state;
     }
@@ -116,6 +126,13 @@ export function reduce(state: NotchState, action: Action): NotchState {
       if (state.step + 1 >= state.answer.steps.length) return { ...initialState, connected: state.connected };
       return { ...state, step: state.step + 1 };
     }
+    case "advance": {
+      if (state.phase !== "answer" || !state.answer || state.finished) return state;
+      if (state.step + 1 >= state.answer.steps.length) return { ...state, finished: true };
+      return { ...state, step: state.step + 1 };
+    }
+    case "restart":
+      return state.phase === "answer" ? { ...state, step: 0, finished: false, replay: state.replay + 1 } : state;
     case "toggleAll":
       return state.phase === "answer" ? { ...state, showAll: !state.showAll } : state;
     case "escape":
@@ -150,8 +167,19 @@ export function currentStep(state: NotchState): Step | null {
   return state.answer.steps[state.step] ?? null;
 }
 
-/** The part of the real screen to outline in green for the current step. */
+/** True while answering by guiding through a task, one step at a time. */
+export function isGuide(state: NotchState): boolean {
+  return state.phase === "answer" && state.answer?.mode === "guide";
+}
+
+/** True while an explanation plays: voice and whiteboard, no step cards. */
+export function isLesson(state: NotchState): boolean {
+  return state.phase === "answer" && !!state.answer && state.answer.mode !== "guide";
+}
+
+/** The control to outline in green on the real screen: only when guiding. */
 export function currentBox(state: NotchState): Box | null {
+  if (!isGuide(state)) return null;
   const step = currentStep(state);
   return step?.target ?? step?.highlight ?? null;
 }
@@ -174,27 +202,27 @@ export type Mark = { n: number; box: Box; current: boolean };
  * current one stronger; guiding shows only the next control to click.
  */
 export function marks(state: NotchState): Mark[] {
-  if (state.phase !== "answer" || !state.answer) return [];
-  const steps = state.answer.steps;
-  if (state.answer.mode === "guide") {
-    const box = steps[state.step]?.target ?? steps[state.step]?.highlight;
-    return box ? [{ n: state.step + 1, box, current: true }] : [];
-  }
-  return steps.flatMap((s, i) => {
-    const box = s.highlight ?? s.target;
-    return box ? [{ n: i + 1, box, current: i === state.step }] : [];
-  });
+  const box = currentBox(state);
+  return box ? [{ n: state.step + 1, box, current: true }] : [];
 }
 
-/** The whiteboard so far: the shapes of every step up to the current one. */
-export type Board = { layers: Shape[][]; step: number };
+/** The whiteboard so far: the shapes of every step up to the current one, and its words. */
+export type Board = { layers: Shape[][]; step: number; caption: string; replay: number };
 
 export function board(state: NotchState): Board | null {
-  if (state.phase !== "answer" || !state.answer) return null;
+  if (!isLesson(state) || !state.answer) return null;
   const steps = state.answer.steps;
-  const hasDrawing = steps.some((s) => (s.draw?.length ?? 0) > 0);
-  if (state.answer.mode !== "whiteboard" && !hasDrawing) return null;
-  return { layers: steps.slice(0, state.step + 1).map((s) => s.draw ?? []), step: state.step };
+  return {
+    layers: steps.slice(0, state.step + 1).map((s) => s.draw ?? []),
+    step: state.step,
+    caption: steps[state.step]?.say ?? "",
+    replay: state.replay,
+  };
+}
+
+/** How long a step stays up when answers are not read aloud. */
+export function readingTime(text: string): number {
+  return Math.max(2500, text.length * 60);
 }
 
 /** The follow-up question behind the Simpler button. */

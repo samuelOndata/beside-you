@@ -32,3 +32,11 @@ export function stopSpeaking(): void {
 
 // Voices load asynchronously in some browsers; asking once early warms the list.
 if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.getVoices();
+
+export function pauseSpeaking(): void {
+  window.speechSynthesis?.pause();
+}
+
+export function resumeSpeaking(): void {
+  window.speechSynthesis?.resume();
+}

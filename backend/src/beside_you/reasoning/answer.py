@@ -121,7 +121,8 @@ _BOX_1000 = {
 RAW_ANSWER_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "mode": {"type": "string", "enum": list(MODES)},
+        # "whiteboard" is still accepted when parsing, but models now pick one of these two.
+        "mode": {"type": "string", "enum": ["explain", "guide"]},
         "steps": {
             "type": "array",
             "minItems": 1,

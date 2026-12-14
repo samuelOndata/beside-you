@@ -20,6 +20,8 @@ import {
   marks,
   board,
   simplerQuestion,
+  isLesson,
+  readingTime,
   type Board,
   type Mark,
   type NotchState,
@@ -29,7 +31,7 @@ import { AlertIcon, CheckIcon, EyeIcon, GearIcon, GripIcon, LoopIcon, ThinkingDo
 import { SettingsPopover, type SettingsView } from "./SettingsPopover";
 import { Peek } from "./Peek";
 import { moodFor, type Flash } from "../lib/peek";
-import { speak, stopSpeaking } from "../lib/speech";
+import { pauseSpeaking, resumeSpeaking, speak, stopSpeaking } from "../lib/speech";
 
 type Capture = { image: string; pointer: Point | null };
 
@@ -162,15 +164,67 @@ export function Notch() {
       .catch((e) => dispatch({ type: "captureFailed", message: String(e) }));
   }, [state.phase]);
 
-  // Read each step aloud as it comes up.
+  // Guiding: read each step aloud as it comes up; the user moves on with Next.
   const step0 = currentStep(state);
+  const lesson = isLesson(state);
   useEffect(() => {
-    if (state.phase !== "answer" || !step0 || !settings.read_aloud) return;
+    if (state.phase !== "answer" || lesson || !step0 || !settings.read_aloud) return;
     speak(step0.say, state.language);
   }, [state.phase, state.answer?.id, state.step, settings.read_aloud]);
   useEffect(() => {
     if (state.phase !== "answer") stopSpeaking();
   }, [state.phase]);
+
+  // Explaining: the voice says each step while the board draws it, then moves on by itself.
+  // Without reading aloud, each step stays up for about the time it takes to read it.
+  const [paused, setPaused] = useState(false);
+  const playToken = useRef(0);
+  const stepTimer = useRef<number | undefined>(undefined);
+  const timerLeft = useRef(0);
+  const timerStarted = useRef(0);
+  function startStepTimer(ms: number, token: number) {
+    window.clearTimeout(stepTimer.current);
+    timerLeft.current = ms;
+    timerStarted.current = performance.now();
+    stepTimer.current = window.setTimeout(() => {
+      if (token === playToken.current) dispatch({ type: "advance" });
+    }, ms);
+  }
+  useEffect(() => {
+    setPaused(false);
+    if (!lesson || state.finished || !step0) return;
+    const token = ++playToken.current;
+    if (settings.read_aloud) {
+      // A short breath between sentences, while the next shapes start drawing.
+      speak(step0.say, state.language, () => {
+        if (token === playToken.current) startStepTimer(450, token);
+      });
+    } else {
+      startStepTimer(readingTime(step0.say), token);
+    }
+    return () => window.clearTimeout(stepTimer.current);
+  }, [lesson, state.answer?.id, state.step, state.finished, state.replay, settings.read_aloud]);
+  useEffect(() => {
+    if (lesson && state.finished) flashMood("done", 1600);
+  }, [lesson, state.finished]);
+
+  function togglePause() {
+    if (!paused) {
+      if (settings.read_aloud) pauseSpeaking();
+      window.clearTimeout(stepTimer.current);
+      timerLeft.current = Math.max(0, timerLeft.current - (performance.now() - timerStarted.current));
+    } else {
+      if (settings.read_aloud) resumeSpeaking();
+      if (timerLeft.current > 0) startStepTimer(timerLeft.current, playToken.current);
+    }
+    setPaused((p) => !p);
+  }
+
+  function replay() {
+    stopSpeaking();
+    playToken.current++;
+    dispatch({ type: "restart" });
+  }
 
   // Without a circle, the question is typed here; with one, under the circle (overlay).
   useEffect(() => {
@@ -197,7 +251,7 @@ export function Notch() {
     const view: OverlayView = { phase: state.phase, loop: state.loop, box, marks: marks(state), board: board(state) };
     void emit("overlay-view", view);
     if (state.phase === "idle" && !dragging.current) void invoke("hide_overlay").catch(() => {});
-  }, [state.phase, state.loop, state.answer?.id, state.step, box?.x, box?.y, box?.w, box?.h]);
+  }, [state.phase, state.loop, state.answer?.id, state.step, state.replay, box?.x, box?.y, box?.w, box?.h]);
 
   // Keep the window the size of its content, in its spot.
   useLayoutEffect(() => {
@@ -313,7 +367,9 @@ export function Notch() {
   const mood = moodFor(state, flash, greeting);
   const peekTarget = mood === "showing" ? lookTarget : mood === "listening" || mood === "idle" ? pointer : null;
   const step = currentStep(state);
-  const expanded = state.phase === "answer" || state.phase === "error" || (state.phase === "typing" && !state.loop);
+  // A lesson keeps the notch small: the whiteboard and the voice do the explaining.
+  const expanded =
+    (state.phase === "answer" && !lesson) || state.phase === "error" || (state.phase === "typing" && !state.loop);
 
   return (
     <div ref={root} className="notch-root" data-corner={settings.notch_corner}>
@@ -432,6 +488,24 @@ export function Notch() {
             <GripIcon />
           </button>
           <PillState state={state} hotkey={settings.hotkey} voice={settings.voice_input} />
+          {lesson && (
+            <span className="pill-actions">
+              {state.finished ? (
+                <button className="text-link" onClick={replay} title="Play the explanation again">
+                  Replay
+                </button>
+              ) : (
+                <button className="text-link" onClick={togglePause} title={paused ? "Go on" : "Pause"}>
+                  {paused ? "Resume" : "Pause"}
+                </button>
+              )}
+              {state.asked && state.image && (
+                <button className="text-link" onClick={simpler} title="Explain it more simply">
+                  Simpler
+                </button>
+              )}
+            </span>
+          )}
           {busy ? (
             <EscChip onClick={stop} />
           ) : (
@@ -561,6 +635,14 @@ function PillState({ state, hotkey, voice }: { state: NotchState; hotkey: string
         </>
       );
     default:
+      if (state.phase === "answer" && state.answer && state.answer.mode !== "guide") {
+        return (
+          <>
+            <span className="state-icon accent">{state.finished ? <CheckIcon /> : <span className="speaking-dot" />}</span>
+            <span className="label">{state.finished ? "Done" : "Explaining"}</span>
+          </>
+        );
+      }
       return (
         <>
           <span className="state-icon accent">

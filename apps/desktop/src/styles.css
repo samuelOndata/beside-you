@@ -272,3 +272,15 @@ html[data-window="tile"] #root { padding: 8px; }
 .notch-root[data-corner^="middle"] .pill .grip { transform: rotate(90deg); }
 /* Peek holds the top end of the bar: his centre (30 px into his drawing) over the bar's centre. */
 .notch-root[data-corner^="middle"] .perch:has(> .pill) .peek-seat { left: -6px; right: auto; }
+
+/* ---------- A lesson playing: small pill with its controls ---------- */
+
+.pill-actions { display: inline-flex; gap: 10px; margin-left: 4px; }
+.pill-actions .text-link { font-size: 13px; }
+.speaking-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: speak-pulse 1.1s ease-in-out infinite; }
+@keyframes speak-pulse { 0%, 100% { transform: scale(0.8); opacity: 0.6; } 50% { transform: scale(1.25); opacity: 1; } }
+.notch-root[data-corner^="middle"] .pill-actions { flex-direction: column; align-items: center; margin: 0; }
+.notch-root[data-corner^="middle"] .pill-actions .text-link { writing-mode: vertical-rl; }
+.whiteboard .wb-caption { margin: 8px 2px 0; font-size: 13px; line-height: 1.4; color: var(--muted); min-height: 2.8em; }
+@media (prefers-reduced-motion: reduce) { .speaking-dot { animation: none; } }
+.overlay svg.loop-faded path { opacity: 0.35; transition: opacity 400ms; }

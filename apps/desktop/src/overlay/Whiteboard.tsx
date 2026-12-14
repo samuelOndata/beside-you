@@ -91,7 +91,6 @@ export function Whiteboard({ board, style }: { board: Board; style: React.CSSPro
     <div className="card whiteboard" style={style}>
       <div className="wb-head">
         <span>Whiteboard</span>
-        <span className="sub">Step {board.step + 1}</span>
       </div>
       <svg viewBox="-2 -2 104 104" role="img" aria-label="A drawing that explains the answer">
         <defs>
@@ -102,10 +101,15 @@ export function Whiteboard({ board, style }: { board: Board; style: React.CSSPro
           ))}
         </defs>
         {board.layers.map((layer, i) =>
-          layer.map((shape, j) => <ShapeView key={`${board.step}-${i}-${j}`} shape={shape} current={i === board.step} />),
+          layer.map((shape, j) => (
+            <ShapeView key={`${board.replay}-${board.step}-${i}-${j}`} shape={shape} current={i === board.step} />
+          )),
         )}
       </svg>
-      {empty && <p className="sub wb-empty">Listen along. There's nothing to draw for this step.</p>}
+      {empty && <p className="sub wb-empty">Listen along. There's nothing to draw yet.</p>}
+      <p className="wb-caption" aria-live="polite">
+        {board.caption}
+      </p>
     </div>
   );
 }
