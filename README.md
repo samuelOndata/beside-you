@@ -39,7 +39,8 @@ And it never takes over. **Beside You is strictly advisory: it never clicks, typ
 | | Feature | What it means for you |
 |---|---|---|
 | 🟣 | **A small notch at the top of the screen** | One bar that says what the app is doing in a few words: Listening, Looking, Thinking, step 1 of 3, Done. No windows to manage. |
-| 🟢 | **Peek, your helper** | A small green character holding on to the top of the notch. His face shows what is happening, and his eyes follow your mouse while you hold the key. |
+| 🟢 | **Peek, your helper** | A small green character holding on to the top of the notch. His face shows what is happening, and his eyes follow your mouse. |
+| ✍️ | **Explain what you select** | Select some text in any app and a small tile offers Explain or Ask… right under it. It reads the selection without touching your clipboard, and you can turn it off. |
 | ⌨️ | **Hold to talk** | Hold Ctrl+Space (Option+Space on macOS, changeable), ask, let go. Esc stops everything at any time. |
 | ⭕ | **Circle to point** | While holding the key, drag a loop around a button, a chart or a paragraph. The app sees exactly what you mean. |
 | 📸 | **Looks only when you ask** | One screenshot when you let go of the key, plus one after each click in guide mode. Kept in memory only, never written to disk. |
@@ -160,6 +161,7 @@ Read more in [docs/architecture.md](docs/architecture.md).
 - [x] Circle anything on screen while holding the key
 - [x] One screenshot on release, kept in memory only
 - [x] Typed questions answered by a local model (Ollama + Qwen3-VL)
+- [x] Explain / Ask tile on selected text (Windows)
 - [ ] Voice in and out (faster-whisper, Piper)
 - [ ] Numbered highlights on the screen and the whiteboard
 - [ ] Guide mode: ring the next button, wait for your click, check, go on
