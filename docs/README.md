@@ -1,6 +1,6 @@
 # 📚 Docs
 
-Design notes for Beside You.
+Design notes for Halo.
 
 | File | What's inside |
 |---|---|

@@ -1,7 +1,7 @@
 // Prevents an extra console window on Windows in release.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-//! Beside You desktop shell: the notch, the transparent overlay for circling and highlights,
+//! Halo desktop shell: the notch, the transparent overlay for circling and highlights,
 //! the talk key and the one screenshot. It never clicks or types into other apps: the overlay
 //! only draws, and it lets clicks through except while the key is held or a question is typed
 //! under a circle.
@@ -10,6 +10,7 @@ mod capture;
 mod layout;
 mod selection;
 mod settings;
+mod voice;
 mod sidecar;
 
 use layout::Rect;
@@ -42,6 +43,7 @@ struct AppState {
     settings: Mutex<Settings>,
     inner: Mutex<Inner>,
     backend: Mutex<Option<Child>>,
+    recorder: Mutex<voice::Recorder>,
 }
 
 #[derive(Clone, Serialize)]
@@ -57,6 +59,7 @@ struct SettingsView {
     tip_seen: bool,
     read_aloud: bool,
     selection_tile: bool,
+    voice_input: bool,
 }
 
 impl SettingsView {
@@ -68,6 +71,7 @@ impl SettingsView {
             tip_seen: s.tip_seen,
             read_aloud: s.read_aloud,
             selection_tile: s.selection_tile,
+            voice_input: s.voice_input,
         }
     }
 }
@@ -87,7 +91,7 @@ struct Cursor {
 }
 
 /// Tell the notch where the mouse is, about 25 times a second and only when it moved, so
-/// Peek's eyes can follow it anywhere on the screen. Reading the pointer position does not
+/// Halo's eyes can follow it anywhere on the screen. Reading the pointer position does not
 /// touch other apps.
 fn stream_cursor(app: AppHandle) {
     std::thread::spawn(move || {
@@ -181,6 +185,12 @@ fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, pressed: bool) {
             if let Err(e) = start_holding(app) {
                 eprintln!("could not start circling: {e}");
             }
+            if state.settings.lock().unwrap().voice_input {
+                if let Err(e) = state.recorder.lock().unwrap().start() {
+                    eprintln!("could not start listening: {e}");
+                    let _ = app.emit_to("notch", "mic-error", e);
+                }
+            }
             let _ = app.emit("hotkey", HotkeyEvent { state: "pressed" });
         }
     } else {
@@ -238,6 +248,7 @@ fn set_preferences(
     tip_seen: Option<bool>,
     read_aloud: Option<bool>,
     selection_tile: Option<bool>,
+    voice_input: Option<bool>,
 ) -> Result<SettingsView, String> {
     let mut settings = state.settings.lock().unwrap();
     if let Some(v) = tip_seen {
@@ -249,8 +260,24 @@ fn set_preferences(
     if let Some(v) = selection_tile {
         settings.selection_tile = v;
     }
+    if let Some(v) = voice_input {
+        settings.voice_input = v;
+    }
     save(&state, &settings)?;
     Ok(SettingsView::of(&settings))
+}
+
+/// What was said while the key was held, as a base64 WAV, or nothing for a silent tap.
+#[tauri::command]
+async fn take_recording(state: State<'_, AppState>) -> Result<Option<String>, String> {
+    let wav = state.recorder.lock().unwrap().finish();
+    Ok(wav.map(|bytes| capture::to_base64(&bytes)))
+}
+
+/// Drop a recording that will not be used (Esc).
+#[tauri::command]
+fn discard_recording(state: State<AppState>) {
+    state.recorder.lock().unwrap().discard();
 }
 
 /// Take the one screenshot of the monitor the user was looking at. Base64 PNG, memory only.
@@ -339,16 +366,15 @@ fn notch_drag_start(app: AppHandle) -> Result<(), String> {
     let monitor = notch_monitor(&notch)?;
     let (scale, rect) = (monitor.scale_factor(), rect_of(&monitor));
     let size = notch.outer_size().map_err(|e| e.to_string())?;
+    // An upright bar is about as tall as the flat one is wide, and 60 px wide with its margin.
+    let (flat_w, flat_h) = (size.width.max(size.height) as i32, size.height.min(size.width) as i32);
+    let upright = ((60.0 * scale) as i32, ((flat_w as f64).min(320.0 * scale)) as i32);
     let spots = settings::CORNERS
         .iter()
         .map(|c| {
-            let (x, y) = layout::place(c, rect, size.width as i32, size.height as i32, scale);
-            (
-                (x - rect.x) as f64 / scale,
-                (y - rect.y) as f64 / scale,
-                size.width as f64 / scale,
-                size.height as f64 / scale,
-            )
+            let (w, h) = if settings::is_upright(c) { upright } else { (flat_w, flat_h) };
+            let (x, y) = layout::place(c, rect, w, h, scale);
+            ((x - rect.x) as f64 / scale, (y - rect.y) as f64 / scale, w as f64 / scale, h as f64 / scale)
         })
         .collect();
     cover(&app, rect, false)?;
@@ -512,7 +538,7 @@ fn start_backend(state: &AppState, exe_dir: PathBuf) {
     if sidecar::backend_is_up() {
         return; // someone already runs one (Docker, a terminal...)
     }
-    let env_cmd = std::env::var("BESIDE_YOU_BACKEND_CMD").ok();
+    let env_cmd = std::env::var("HALO_BACKEND_CMD").ok();
     match sidecar::find_backend(&exe_dir, &sidecar::repo_backend_dir(), env_cmd) {
         Some(launch) => match sidecar::spawn(&launch) {
             Ok(child) => *state.backend.lock().unwrap() = Some(child),
@@ -540,6 +566,7 @@ fn main() {
                 settings: Mutex::new(settings),
                 inner: Mutex::new(Inner::default()),
                 backend: Mutex::new(None),
+                recorder: Mutex::new(voice::Recorder::default()),
             });
 
             let exe_dir = std::env::current_exe()?.parent().map(PathBuf::from).unwrap_or_default();
@@ -562,6 +589,8 @@ fn main() {
             set_hotkey,
             set_preferences,
             capture_screen,
+            take_recording,
+            discard_recording,
             set_escape,
             hide_overlay,
             overlay_interactive,
@@ -574,7 +603,7 @@ fn main() {
             quit
         ])
         .build(tauri::generate_context!())
-        .expect("error while building Beside You");
+        .expect("error while building Halo");
 
     app.run(|app, event| {
         if let RunEvent::Exit = event {

@@ -24,10 +24,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from beside_you.evaluation import score_case
-from beside_you.providers.base import VisionRequest
-from beside_you.providers.ollama import OllamaVision
-from beside_you.reasoning.answer import Answer, AnswerParseError, Box, parse_answer
+from halo.evaluation import score_case
+from halo.providers.base import VisionRequest
+from halo.providers.ollama import OllamaVision
+from halo.reasoning.answer import Answer, AnswerParseError, Box, parse_answer
 
 HERE = Path(__file__).resolve().parent
 MODE_PASS, POINT_PASS = 16, 14

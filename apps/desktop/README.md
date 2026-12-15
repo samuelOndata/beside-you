@@ -9,7 +9,7 @@ npm install
 npm run tauri dev
 ```
 
-The app starts the [backend](../../backend) by itself: a packaged `beside-you-backend` next to the app, or `backend/.venv` in this repository during development. If a backend already runs on port 8765 it uses that one. Set `BESIDE_YOU_BACKEND_CMD` to start a different command.
+The app starts the [backend](../../backend) by itself: a packaged `halo-backend` next to the app, or `backend/.venv` in this repository during development. If a backend already runs on port 8765 it uses that one. Set `HALO_BACKEND_CMD` to start a different command.
 
 ## Test
 

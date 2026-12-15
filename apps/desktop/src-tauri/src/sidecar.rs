@@ -1,9 +1,9 @@
 //! Starts the Python backend next to the app, unless one is already running.
 //!
 //! Where the backend comes from, first match wins:
-//! 1. `BESIDE_YOU_BACKEND_CMD`: a full command line, for custom setups.
-//! 2. A packaged `beside-you-backend` executable next to the app (built with PyInstaller).
-//! 3. In development: `backend/.venv` in this repository, run as `python -m beside_you.main`.
+//! 1. `HALO_BACKEND_CMD`: a full command line, for custom setups.
+//! 2. A packaged `halo-backend` executable next to the app (built with PyInstaller).
+//! 3. In development: `backend/.venv` in this repository, run as `python -m halo.main`.
 
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
@@ -31,7 +31,7 @@ pub fn find_backend(exe_dir: &Path, repo_backend: &Path, env_cmd: Option<String>
         let program = PathBuf::from(parts.next()?);
         return Some(Launch { program, args: parts.collect(), cwd: None });
     }
-    let exe_name = if cfg!(windows) { "beside-you-backend.exe" } else { "beside-you-backend" };
+    let exe_name = if cfg!(windows) { "halo-backend.exe" } else { "halo-backend" };
     let packaged = exe_dir.join(exe_name);
     if packaged.is_file() {
         return Some(Launch { program: packaged, args: vec![], cwd: None });
@@ -44,7 +44,7 @@ pub fn find_backend(exe_dir: &Path, repo_backend: &Path, env_cmd: Option<String>
     if python.is_file() {
         return Some(Launch {
             program: python,
-            args: vec!["-m".into(), "beside_you.main".into()],
+            args: vec!["-m".into(), "halo.main".into()],
             cwd: Some(repo_backend.to_path_buf()),
         });
     }
@@ -92,7 +92,7 @@ mod tests {
         // The repo's backend/.venv exists on a dev machine that ran `pip install -e`.
         if let Some(launch) = find_backend(Path::new("nowhere"), &repo_backend_dir(), None) {
             assert!(launch.program.is_file());
-            assert_eq!(launch.args, vec!["-m", "beside_you.main"]);
+            assert_eq!(launch.args, vec!["-m", "halo.main"]);
         }
     }
 }

@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from beside_you.main import app
+from halo.main import app
 
 
 def test_health() -> None:

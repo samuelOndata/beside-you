@@ -3,7 +3,7 @@
     python scripts/ask.py screenshot.png "What happened here?" --loop 0.5,0.1 0.6,0.1 0.6,0.5 0.5,0.5
 
 Handy for checking the backend and the model without the desktop app. Needs the backend
-running on 127.0.0.1:8765 (the desktop app starts it, or run `beside-you-backend`).
+running on 127.0.0.1:8765 (the desktop app starts it, or run `halo-backend`).
 """
 
 from __future__ import annotations

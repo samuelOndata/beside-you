@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Beside You",
+  "productName": "Halo",
   "version": "0.1.0",
-  "identifier": "app.besideyou.desktop",
+  "identifier": "app.halo.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -15,7 +15,7 @@
       {
         "label": "overlay",
         "url": "index.html?w=overlay",
-        "title": "Beside You overlay",
+        "title": "Halo overlay",
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,
@@ -31,7 +31,7 @@
       {
         "label": "notch",
         "url": "index.html?w=notch",
-        "title": "Beside You",
+        "title": "Halo",
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,
@@ -47,7 +47,7 @@
       {
         "label": "tile",
         "url": "index.html?w=tile",
-        "title": "Beside You",
+        "title": "Halo",
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,

@@ -12,7 +12,14 @@ pub const DEFAULT_HOTKEY: &str = "Alt+Space";
 #[cfg(not(target_os = "macos"))]
 pub const DEFAULT_HOTKEY: &str = "Ctrl+Space";
 
-pub const CORNERS: &[&str] = &["top-left", "top-center", "top-right", "bottom-left", "bottom-right"];
+/// Where the notch can sit. On the middle of the left or right edge it stands upright.
+pub const CORNERS: &[&str] =
+    &["top-left", "top-center", "top-right", "middle-left", "middle-right", "bottom-left", "bottom-right"];
+
+/// True for the spots where the bar is vertical.
+pub fn is_upright(corner: &str) -> bool {
+    corner.starts_with("middle-")
+}
 pub const DEFAULT_CORNER: &str = "top-center";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,6 +31,8 @@ pub struct Settings {
     pub read_aloud: bool,
     /// Show the small Explain / Ask tile when text is selected in another app.
     pub selection_tile: bool,
+    /// Listen while the talk key is held, so questions can be spoken.
+    pub voice_input: bool,
 }
 
 impl Default for Settings {
@@ -34,6 +43,7 @@ impl Default for Settings {
             tip_seen: false,
             read_aloud: true,
             selection_tile: true,
+            voice_input: true,
         }
     }
 }
@@ -85,7 +95,7 @@ mod tests {
     use super::*;
 
     fn temp_file(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("beside-you-test-{}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("halo-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir.join("settings.json")
     }
@@ -95,7 +105,7 @@ mod tests {
         let settings = Settings::load(&temp_file("missing"));
         assert_eq!(settings, Settings::default());
         assert_eq!(settings.notch_corner, "top-center");
-        assert!(settings.read_aloud && !settings.tip_seen && settings.selection_tile);
+        assert!(settings.read_aloud && !settings.tip_seen && settings.selection_tile && settings.voice_input);
     }
 
     #[test]
@@ -107,6 +117,7 @@ mod tests {
             tip_seen: true,
             read_aloud: false,
             selection_tile: false,
+            voice_input: false,
         };
         settings.save(&path).unwrap();
         assert_eq!(Settings::load(&path), settings);

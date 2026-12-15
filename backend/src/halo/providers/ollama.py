@@ -9,10 +9,10 @@ from typing import Any
 
 import httpx
 
-from beside_you.config import settings
-from beside_you.providers.base import VisionRequest
-from beside_you.reasoning.answer import RAW_ANSWER_SCHEMA, Answer, parse_answer
-from beside_you.reasoning.prompt import SYSTEM_PROMPT, user_prompt
+from halo.config import settings
+from halo.providers.base import VisionRequest
+from halo.reasoning.answer import RAW_ANSWER_SCHEMA, Answer, parse_answer
+from halo.reasoning.prompt import SYSTEM_PROMPT, user_prompt
 
 
 class OllamaVision:

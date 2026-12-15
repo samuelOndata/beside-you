@@ -1,9 +1,13 @@
 // What the notch is doing, as a pure reducer so it can be tested without a window.
 //
 // idle → (hold key) pointing → (release) looking → typing → (Enter) thinking → answer
+// A spoken question skips typing: looking → thinking, and the backend says what it heard.
+// Guiding through a task goes one step at a time (Next). Any other answer plays by itself:
+// the voice talks while the whiteboard draws, step after step ("advance"), until finished.
 // In the answer, the user moves one step at a time. Esc from anywhere goes back to idle.
 // Errors show a message until Esc or the next question.
 import type { AnswerMessage, Box, Point, ServerMessage, Step } from "./protocol";
+import { piecesOf, type BoardPiece } from "./board";
 
 export type Phase = "idle" | "pointing" | "looking" | "typing" | "thinking" | "answer" | "error";
 
@@ -18,8 +22,18 @@ export type NotchState = {
   /** Ask straight away once the screenshot is in (the tile's Explain button). */
   autoExplain: boolean;
   askId: string | null;
+  /** The question as asked (typed, or heard from the recording), for "You asked" and Simpler. */
+  asked: string | null;
+  /** Language the user spoke, when known, so answers are read in a matching voice. */
+  language: string | null;
+  /** A quiet note in the typing box, e.g. when nothing was heard. */
+  notice: string | null;
   answer: AnswerMessage | null;
   step: number;
+  /** An explanation has played to the end (the board stays until closed). */
+  finished: boolean;
+  /** Bumped by Repeat so the explanation plays again from the start. */
+  replay: number;
   showAll: boolean;
   error: string | null;
 };
@@ -29,12 +43,14 @@ export type Action =
   | { type: "released" }
   | { type: "selected"; text: string; explain: boolean }
   | { type: "loop"; loop: Point[] | null }
-  | { type: "captured"; image: string; pointer: Point | null }
+  | { type: "captured"; image: string; pointer: Point | null; voiceAskId?: string }
   | { type: "captureFailed"; message: string }
-  | { type: "submit"; askId: string }
+  | { type: "submit"; askId: string; asked: string }
   | { type: "server"; message: ServerMessage }
   | { type: "connected"; connected: boolean }
   | { type: "next" }
+  | { type: "advance" }
+  | { type: "restart" }
   | { type: "toggleAll" }
   | { type: "escape" };
 
@@ -47,8 +63,13 @@ export const initialState: NotchState = {
   selection: null,
   autoExplain: false,
   askId: null,
+  asked: null,
+  language: null,
+  notice: null,
   answer: null,
   step: 0,
+  finished: false,
+  replay: 0,
   showAll: false,
   error: null,
 };
@@ -73,16 +94,26 @@ export function reduce(state: NotchState, action: Action): NotchState {
       return { ...state, loop: action.loop };
     case "captured":
       if (state.phase !== "looking") return state;
+      if (action.voiceAskId) {
+        return { ...state, image: action.image, pointer: action.pointer, phase: "thinking", askId: action.voiceAskId };
+      }
       return { ...state, image: action.image, pointer: action.pointer, phase: "typing" };
     case "captureFailed":
       return { ...state, phase: "error", error: action.message };
     case "submit":
-      if (state.phase !== "typing" || !state.image) return state;
-      return { ...state, phase: "thinking", askId: action.askId };
+      if ((state.phase !== "typing" && state.phase !== "answer") || !state.image) return state;
+      return { ...state, phase: "thinking", askId: action.askId, asked: action.asked, notice: null };
     case "server": {
       const m = action.message;
       if (!("id" in m) || m.id !== state.askId) return state; // stale reply
-      if (m.type === "answer") return { ...state, phase: "answer", answer: m, step: 0, showAll: false, image: null };
+      if (m.type === "heard") {
+        if (!m.text.trim()) {
+          return { ...state, phase: "typing", askId: null, notice: "I didn't catch that. Type your question instead." };
+        }
+        return { ...state, asked: m.text, language: m.language ?? null };
+      }
+      // The screenshot is kept (in memory) until the answer is closed, for "Simpler".
+      if (m.type === "answer") return { ...state, phase: "answer", answer: m, step: 0, showAll: false, finished: false };
       if (m.type === "error") return { ...state, phase: "error", error: m.message, image: null };
       return state;
     }
@@ -96,6 +127,13 @@ export function reduce(state: NotchState, action: Action): NotchState {
       if (state.step + 1 >= state.answer.steps.length) return { ...initialState, connected: state.connected };
       return { ...state, step: state.step + 1 };
     }
+    case "advance": {
+      if (state.phase !== "answer" || !state.answer || state.finished) return state;
+      if (state.step + 1 >= state.answer.steps.length) return { ...state, finished: true };
+      return { ...state, step: state.step + 1 };
+    }
+    case "restart":
+      return state.phase === "answer" ? { ...state, step: 0, finished: false, replay: state.replay + 1 } : state;
     case "toggleAll":
       return state.phase === "answer" ? { ...state, showAll: !state.showAll } : state;
     case "escape":
@@ -104,12 +142,12 @@ export function reduce(state: NotchState, action: Action): NotchState {
 }
 
 /** The few words the collapsed notch shows for each phase. */
-export function statusText(state: NotchState): string {
+export function statusText(state: NotchState, voice = true): string {
   switch (state.phase) {
     case "idle":
       return state.connected ? "to ask" : "Starting up…";
     case "pointing":
-      return "Circle something, then let go";
+      return voice ? "Speak, or circle something, then let go" : "Circle something, then let go";
     case "looking":
       return "Looking";
     case "typing":
@@ -130,8 +168,19 @@ export function currentStep(state: NotchState): Step | null {
   return state.answer.steps[state.step] ?? null;
 }
 
-/** The part of the real screen to outline in green for the current step. */
+/** True while answering by guiding through a task, one step at a time. */
+export function isGuide(state: NotchState): boolean {
+  return state.phase === "answer" && state.answer?.mode === "guide";
+}
+
+/** True while an explanation plays: voice and whiteboard, no step cards. */
+export function isLesson(state: NotchState): boolean {
+  return state.phase === "answer" && !!state.answer && state.answer.mode !== "guide";
+}
+
+/** The control to outline in green on the real screen: only when guiding. */
 export function currentBox(state: NotchState): Box | null {
+  if (!isGuide(state)) return null;
   const step = currentStep(state);
   return step?.target ?? step?.highlight ?? null;
 }
@@ -141,8 +190,46 @@ export function helperText(state: NotchState): string | null {
   const step = currentStep(state);
   if (!step || !state.answer) return null;
   if (step.target) return "I've outlined it in green. Click it when you're ready.";
-  if (step.highlight) return "I've outlined it in green on your screen.";
+  if (step.highlight) return `Look at number ${state.step + 1} on your screen.`;
+  if (state.answer.mode === "whiteboard") return "I'm drawing it on the board.";
   return null;
+}
+
+/** A numbered mark on the real screen. */
+export type Mark = { n: number; box: Box; current: boolean };
+
+/**
+ * The numbered outlines to draw. Explaining shows every highlight at once, numbered, with the
+ * current one stronger; guiding shows only the next control to click.
+ */
+export function marks(state: NotchState): Mark[] {
+  const box = currentBox(state);
+  return box ? [{ n: state.step + 1, box, current: true }] : [];
+}
+
+/** The whiteboard so far: every piece drawn up to the current step, its title and sentence. */
+export type Board = { pieces: BoardPiece[]; step: number; title: string; caption: string; replay: number };
+
+export function board(state: NotchState): Board | null {
+  if (!isLesson(state) || !state.answer) return null;
+  const steps = state.answer.steps;
+  return {
+    pieces: piecesOf(steps).filter((p) => p.step <= state.step),
+    step: state.step,
+    title: state.answer.title ?? "",
+    caption: steps[state.step]?.say ?? "",
+    replay: state.replay,
+  };
+}
+
+/** How long a step stays up when answers are not read aloud. */
+export function readingTime(text: string): number {
+  return Math.max(2500, text.length * 60);
+}
+
+/** The follow-up question behind the Simpler button. */
+export function simplerQuestion(asked: string): string {
+  return `Explain that again more simply, in fewer and shorter steps, for a beginner: ${asked}`;
 }
 
 export function isLastStep(state: NotchState): boolean {

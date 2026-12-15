@@ -25,19 +25,20 @@ describe("notch flow", () => {
   it("goes hold → release → type → think → answer", () => {
     let s = run([{ type: "pressed" }]);
     expect(s.phase).toBe("pointing");
-    expect(statusText(s)).toMatch(/Circle/);
+    expect(statusText(s)).toMatch(/circle/);
     s = run([{ type: "released" }, { type: "loop", loop: [[0.1, 0.1], [0.2, 0.2], [0.1, 0.2]] }], s);
     expect(s.phase).toBe("looking");
     s = run([{ type: "captured", image: "PNG", pointer: null }], s);
     expect(s.phase).toBe("typing");
-    s = run([{ type: "submit", askId: "a1" }], s);
+    s = run([{ type: "submit", askId: "a1", asked: "q" }], s);
     expect(s.phase).toBe("thinking");
     s = run([{ type: "server", message: { type: "state", id: "a1", state: "thinking" } }], s);
     expect(s.phase).toBe("thinking");
     s = run([{ type: "server", message: answer }], s);
     expect(s.phase).toBe("answer");
     expect(s.answer?.steps[0].say).toMatch(/newsletter/);
-    expect(s.image).toBeNull(); // the screenshot is dropped once answered
+    expect(s.image).toBe("PNG"); // kept in memory for "Simpler" while the answer is open
+    expect(reduce(s, { type: "escape" }).image).toBeNull(); // and dropped when it closes
     expect(s.loop).not.toBeNull();
   });
 
@@ -48,14 +49,14 @@ describe("notch flow", () => {
 
   it("ignores replies to an older question", () => {
     const s = run([
-      { type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG", pointer: null }, { type: "submit", askId: "new" },
+      { type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG", pointer: null }, { type: "submit", askId: "new", asked: "q" },
       { type: "server", message: answer },
     ]);
     expect(s.phase).toBe("thinking");
   });
 
   it("will not send without a screenshot", () => {
-    expect(run([{ type: "submit", askId: "x" }]).phase).toBe("idle");
+    expect(run([{ type: "submit", askId: "x", asked: "q" }]).phase).toBe("idle");
   });
 
   it("Esc goes back to idle from anywhere and keeps the connection state", () => {
@@ -66,7 +67,7 @@ describe("notch flow", () => {
 
   it("shows errors in plain words", () => {
     const s = run([
-      { type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG", pointer: null }, { type: "submit", askId: "e" },
+      { type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG", pointer: null }, { type: "submit", askId: "e", asked: "q" },
       { type: "server", message: { type: "error", id: "e", message: "I can't reach Ollama." } },
     ]);
     expect(s.phase).toBe("error");
@@ -75,7 +76,7 @@ describe("notch flow", () => {
 
   it("losing the backend mid-answer is an error, not a hang", () => {
     const s = run([
-      { type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG", pointer: null }, { type: "submit", askId: "e" },
+      { type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG", pointer: null }, { type: "submit", askId: "e", asked: "q" },
       { type: "connected", connected: false },
     ]);
     expect(s.phase).toBe("error");
@@ -107,7 +108,7 @@ describe("one step at a time", () => {
   const answered = () =>
     run([
       { type: "pressed" }, { type: "released" }, { type: "captured", image: "PNG", pointer: null },
-      { type: "submit", askId: "g" }, { type: "server", message: guide },
+      { type: "submit", askId: "g", asked: "q" }, { type: "server", message: guide },
     ]);
 
   it("starts on step 1 and outlines its target", () => {
@@ -120,7 +121,7 @@ describe("one step at a time", () => {
   it("Next moves forward, then closes after the last step", () => {
     let s = run([{ type: "next" }], answered());
     expect(s.step).toBe(1);
-    expect(helperText(s)).toMatch(/outlined/);
+    expect(helperText(s)).toMatch(/number 2/);
     s = run([{ type: "next" }], s);
     expect(isLastStep(s)).toBe(true);
     expect(currentBox(s)).toBeNull();

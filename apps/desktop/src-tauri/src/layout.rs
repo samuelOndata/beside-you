@@ -22,7 +22,10 @@ pub fn place(corner: &str, monitor: Rect, w: i32, h: i32, scale: f64) -> (i32, i
     let right = monitor.x + monitor.w - w - m;
     let top = monitor.y + m;
     let bottom = monitor.y + monitor.h - h - m;
+    let middle = monitor.y + (monitor.h - h) / 2;
     match corner {
+        "middle-left" => (left, middle),
+        "middle-right" => (right, middle),
         "top-left" => (left, top),
         "top-right" => (right, top),
         "bottom-left" => (left, bottom),
@@ -77,6 +80,8 @@ mod tests {
         assert_eq!(drop(50, 900), "bottom-left");
         assert_eq!(drop(1500, 30), "top-right");
         assert_eq!(drop(900, 300), "top-center");
+        assert_eq!(drop(10, 520), "middle-left");
+        assert_eq!(drop(1880, 500), "middle-right");
         assert_eq!(drop(1600, 1000), "bottom-right");
     }
 }

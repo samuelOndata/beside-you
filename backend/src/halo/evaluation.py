@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from beside_you.reasoning.answer import Answer, Box
+from halo.reasoning.answer import Answer, Box
 
 CENTER_MARGIN = 0.015
 IOU_PASS = 0.5

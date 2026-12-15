@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/samuelOndata/beside-you/protocol/messages.schema.json",
-  "title": "Beside You WebSocket messages",
-  "version": "0.3.0",
+  "$id": "https://github.com/samuelOndata/halo/protocol/messages.schema.json",
+  "title": "Halo WebSocket messages",
+  "version": "0.5.0",
   "oneOf": [
     {
       "$ref": "#/$defs/ask"
@@ -15,6 +15,9 @@
     },
     {
       "$ref": "#/$defs/state"
+    },
+    {
+      "$ref": "#/$defs/heard"
     },
     {
       "$ref": "#/$defs/answer"
@@ -74,7 +77,9 @@
             "arrow",
             "line",
             "label",
-            "formula"
+            "formula",
+            "icon",
+            "step"
           ]
         },
         "x": {
@@ -103,8 +108,24 @@
         },
         "text": {
           "type": "string"
+        },
+        "color": {
+          "enum": [
+            "green",
+            "blue",
+            "orange",
+            "red",
+            "purple",
+            "grey"
+          ],
+          "description": "Ink colour; grey when absent"
+        },
+        "fill": {
+          "type": "boolean",
+          "description": "Shade the inside of a box or circle"
         }
-      }
+      },
+      "description": "One whiteboard shape on a 140 x 100 board. `icon` is a single emoji; `step` is a numbered dot."
     },
     "step": {
       "type": "object",
@@ -147,8 +168,8 @@
         },
         "question": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
+          "maxLength": 4000,
+          "description": "The typed question. May be empty when `audio` is sent; then it carries any extra context, such as selected text."
         },
         "image": {
           "type": "string",
@@ -194,6 +215,13 @@
           ],
           "minItems": 2,
           "maxItems": 2
+        },
+        "audio": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "base64 16-bit PCM WAV recorded while the talk key was held. Transcribed on this machine and echoed back as `heard`."
         }
       }
     },
@@ -275,6 +303,10 @@
           "items": {
             "$ref": "#/$defs/step"
           }
+        },
+        "title": {
+          "type": "string",
+          "description": "A few words naming the lesson, written at the top of the whiteboard"
         }
       }
     },
@@ -325,6 +357,35 @@
           "const": "pong"
         }
       }
+    },
+    "heard": {
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "const": "heard"
+        },
+        "id": {
+          "type": "string",
+          "description": "Chosen by the app for each question; echoed in every reply."
+        },
+        "text": {
+          "type": "string",
+          "description": "What was understood from the recording. Empty when nothing was said; no answer follows then."
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Spoken language code, e.g. en or fr, when known"
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

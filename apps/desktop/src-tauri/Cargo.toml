@@ -1,7 +1,7 @@
 [package]
-name = "beside-you"
+name = "halo"
 version = "0.1.0"
-description = "Beside You desktop shell"
+description = "Halo desktop shell"
 license = "Apache-2.0"
 edition = "2021"
 
@@ -16,6 +16,7 @@ tauri-plugin-global-shortcut = "2.4.1"
 xcap = "0.10.1"
 base64 = "0.23.1"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
+cpal = "0.18.2"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [

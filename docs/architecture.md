@@ -14,7 +14,7 @@
 | Desktop app | Tauri 2 (Rust) + React/TypeScript | Notch bar, hold-to-talk key, circling overlay, screenshot, audio playback, keychain access |
 | Backend | Python 3.11+, FastAPI | WebSocket gateway, speech, model calls. Nothing is stored after an answer ends |
 | Ollama | external | Local vision-language model (default: Qwen3-VL 4B) |
-| Piper | external process | Text-to-speech. Called as a subprocess because Piper is GPL and Beside You is Apache-2.0 |
+| Piper | external process | Text-to-speech. Called as a subprocess because Piper is GPL and Halo is Apache-2.0 |
 
 The desktop app starts the backend as a sidecar on `127.0.0.1:8765`.
 
