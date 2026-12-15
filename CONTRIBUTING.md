@@ -1,13 +1,13 @@
-# Contributing to Beside You
+# Contributing to Halo
 
 Thanks for wanting to help people learn! 💜 Every contribution counts: bug reports, docs, translations, new providers, code.
 
 ## Ground rules
 
-1. **Advisory only.** Beside You explains and points. Never add code that clicks, types, or controls another app.
+1. **Advisory only.** Halo explains and points. Never add code that clicks, types, or controls another app.
 2. **Privacy first.** Nothing leaves the user's machine unless they chose a cloud provider. No telemetry.
 3. **Accessible.** UI must work with keyboard only and screen readers; spoken output must have a text equivalent.
-4. **Swappable models.** Call models through `backend/src/beside_you/providers`, never directly.
+4. **Swappable models.** Call models through `backend/src/halo/providers`, never directly.
 
 ## Getting set up
 

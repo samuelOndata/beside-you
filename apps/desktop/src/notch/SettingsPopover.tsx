@@ -143,7 +143,7 @@ export function SettingsPopover({ settings, onChange, error, onError, onClose }:
         </button>
         <span className="spacer" style={{ flex: 1 }} />
         <button className="text-link" onClick={() => void invoke("quit")}>
-          Quit Beside You
+          Quit Halo
         </button>
       </div>
     </section>

@@ -7,7 +7,7 @@ Python FastAPI server that turns a screenshot and a question into an answer. The
 ```bash
 python -m venv .venv
 .venv/Scripts/pip install -e ".[dev,voice]" # macOS/Linux: .venv/bin/pip
-.venv/Scripts/beside-you-backend        # serves on ws://127.0.0.1:8765/ws
+.venv/Scripts/halo-backend        # serves on ws://127.0.0.1:8765/ws
 .venv/Scripts/python -m pytest
 ```
 
@@ -24,9 +24,9 @@ From the repo root: `docker compose up --build` starts this backend with Ollama.
 ## Layout
 
 ```
-src/beside_you/
+src/halo/
 ├── main.py        # FastAPI app: /health and /ws
-├── config.py      # Settings (env vars prefixed BESIDE_YOU_)
+├── config.py      # Settings (env vars prefixed HALO_)
 ├── evaluation.py  # Scoring used by evals/grounding
 ├── reasoning/     # 💡 the answer format and the prompt
 ├── vision/        # 👁️ prepares the screenshot, marks the user's circle

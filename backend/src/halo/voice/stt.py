@@ -15,9 +15,9 @@ import wave
 from dataclasses import dataclass
 from typing import Any
 
-from beside_you.config import settings
+from halo.config import settings
 
-log = logging.getLogger("beside_you.voice")
+log = logging.getLogger("halo.voice")
 
 
 class VoiceUnavailable(RuntimeError):

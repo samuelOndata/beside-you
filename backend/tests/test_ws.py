@@ -12,11 +12,11 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from beside_you.main import app, friendly_error, spoken_question
-from beside_you.providers.base import VisionRequest
-from beside_you.reasoning.answer import Answer, parse_answer
-from beside_you.vision.markup import LOOP_COLOUR, prepare_screenshot
-from beside_you.voice.stt import Heard, decode_wav
+from halo.main import app, friendly_error, spoken_question
+from halo.providers.base import VisionRequest
+from halo.reasoning.answer import Answer, parse_answer
+from halo.vision.markup import LOOP_COLOUR, prepare_screenshot
+from halo.voice.stt import Heard, decode_wav
 
 SCHEMA = json.loads((Path(__file__).parents[2] / "protocol" / "messages.schema.json").read_text())
 

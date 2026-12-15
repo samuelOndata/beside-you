@@ -75,7 +75,7 @@ export function Overlay() {
     return () => unlisten.forEach((p) => void p.then((off) => off()));
   }, []);
 
-  // During an answer, Peek looks at the green outline, or at the whiteboard.
+  // During an answer, Halo looks at the green outline, or at the whiteboard.
   const lookBox = view.box
     ? view.box
     : view.board
@@ -95,7 +95,7 @@ export function Overlay() {
       void emit("look-at", null);
       return;
     }
-    // In physical screen pixels, like the mouse position Peek gets.
+    // In physical screen pixels, like the mouse position Halo gets.
     const win = getCurrentWindow();
     void Promise.all([win.outerPosition(), win.innerSize()])
       .then(([pos, size]) =>

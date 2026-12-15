@@ -2,17 +2,17 @@
 #   docker compose up --build
 # NVIDIA GPU (Linux, or Windows with Docker Desktop + WSL2):
 #   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
-name: beside-you
+name: halo
 
 services:
   backend:
     build: ./backend
-    command: uvicorn beside_you.main:app --host 0.0.0.0 --port 8765 --reload --reload-dir /app/src
+    command: uvicorn halo.main:app --host 0.0.0.0 --port 8765 --reload --reload-dir /app/src
     ports:
       - "127.0.0.1:8765:8765"   # only reachable from your own machine
     environment:
-      BESIDE_YOU_OLLAMA_URL: ${BESIDE_YOU_OLLAMA_URL:-http://ollama:11434}
-      BESIDE_YOU_OLLAMA_MODEL: qwen3-vl:4b-instruct
+      HALO_OLLAMA_URL: ${HALO_OLLAMA_URL:-http://ollama:11434}
+      HALO_OLLAMA_MODEL: qwen3-vl:4b-instruct
     extra_hosts:
       - "host.docker.internal:host-gateway"   # reach a native Ollama if you use one
     volumes:

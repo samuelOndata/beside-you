@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { followsTarget, moodFor, pupilOffset } from "../peek";
+import { followsTarget, moodFor, pupilOffset } from "../mascot";
 import { initialState, type NotchState } from "../notchState";
 
 const at = (phase: NotchState["phase"], connected = true): NotchState => ({ ...initialState, phase, connected });
 
-describe("Peek's mood", () => {
+describe("Halo's mood", () => {
   it("matches what the notch is doing", () => {
     expect(moodFor(at("idle", false))).toBe("sleepy");
     expect(moodFor(at("idle"))).toBe("idle");
@@ -12,6 +12,7 @@ describe("Peek's mood", () => {
     expect(moodFor(at("looking"))).toBe("looking");
     expect(moodFor(at("thinking"))).toBe("thinking");
     expect(moodFor(at("answer"))).toBe("showing");
+    expect(moodFor({ ...at("answer"), finished: true })).toBe("idle");
     expect(moodFor(at("error"))).toBe("oops");
   });
 
@@ -29,7 +30,7 @@ describe("Peek's mood", () => {
   });
 });
 
-describe("where his eyes point", () => {
+describe("where its eyes point", () => {
   it("moves the pupil towards the target, at most part of the eye", () => {
     const [dx, dy] = pupilOffset([0, 0], [1000, 0], 10);
     expect(dx).toBeCloseTo(4.5);

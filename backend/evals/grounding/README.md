@@ -12,8 +12,8 @@ right thing? This eval measures it on 20 screens, so models and prompts can be c
 2. `generate.py` renders them to `screens/*.png` and writes `cases.json` with the question,
    the expected mode and the exact box of the element a good answer points at.
 3. `run.py` sends each screenshot and question to the model, parses the answer with the
-   app's own answer format (`beside_you.reasoning.answer`), and scores it with
-   `beside_you.evaluation`.
+   app's own answer format (`halo.reasoning.answer`), and scores it with
+   `halo.evaluation`.
 
 ## Run it
 

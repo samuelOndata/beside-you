@@ -1,4 +1,4 @@
-// Peek, the little helper sitting on the notch: which face he makes, and where he looks.
+// Halo, the little helper sitting on the notch: which face it makes, and where it looks.
 import type { NotchState } from "./notchState";
 
 export type Mood =
@@ -31,13 +31,14 @@ export function moodFor(state: NotchState, flash: Flash = null, greeting = false
     case "thinking":
       return "thinking";
     case "answer":
-      return "showing";
+      // Once the lesson is over there is nothing left to say.
+      return state.finished ? "idle" : "showing";
     case "error":
       return "oops";
   }
 }
 
-/** Moods where his eyes follow a point (the mouse, or the green outline). */
+/** Moods where its eyes follow a point (the mouse, or the green outline). */
 export function followsTarget(mood: Mood): boolean {
   return mood === "listening" || mood === "showing" || mood === "idle";
 }

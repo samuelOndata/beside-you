@@ -21,14 +21,14 @@ import httpx
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
-from beside_you import __version__
-from beside_you.config import settings
-from beside_you.providers.base import VisionRequest
-from beside_you.reasoning.answer import Answer, AnswerParseError
-from beside_you.vision.markup import BadImage, prepare_screenshot
-from beside_you.voice.stt import VoiceUnavailable, transcriber
+from halo import __version__
+from halo.config import settings
+from halo.providers.base import VisionRequest
+from halo.reasoning.answer import Answer, AnswerParseError
+from halo.vision.markup import BadImage, prepare_screenshot
+from halo.voice.stt import VoiceUnavailable, transcriber
 
-log = logging.getLogger("beside_you")
+log = logging.getLogger("halo")
 
 
 class AnswerProvider(Protocol):
@@ -38,7 +38,7 @@ class AnswerProvider(Protocol):
 
 
 def default_provider() -> AnswerProvider:
-    from beside_you.providers.ollama import OllamaVision
+    from halo.providers.ollama import OllamaVision
 
     return OllamaVision()
 
@@ -50,7 +50,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(title="Beside You", version=__version__, lifespan=lifespan)
+app = FastAPI(title="Halo", version=__version__, lifespan=lifespan)
 app.state.provider_factory = default_provider  # tests swap this out
 app.state.transcriber = transcriber
 
@@ -183,7 +183,7 @@ async def ws(socket: WebSocket) -> None:
 def run() -> None:
     import uvicorn
 
-    uvicorn.run("beside_you.main:app", host=settings.host, port=settings.port, reload=False)
+    uvicorn.run("halo.main:app", host=settings.host, port=settings.port, reload=False)
 
 
 if __name__ == "__main__":

@@ -29,8 +29,8 @@ import {
 import { keycaps } from "../lib/hotkey";
 import { AlertIcon, CheckIcon, EyeIcon, GearIcon, GripIcon, LoopIcon, ThinkingDots } from "./icons";
 import { SettingsPopover, type SettingsView } from "./SettingsPopover";
-import { Peek } from "./Peek";
-import { moodFor, type Flash } from "../lib/peek";
+import { Mascot } from "./Mascot";
+import { moodFor, type Flash } from "../lib/mascot";
 import { pauseSpeaking, resumeSpeaking, speak, stopSpeaking } from "../lib/speech";
 
 type Capture = { image: string; pointer: Point | null };
@@ -68,8 +68,8 @@ export function Notch() {
   stateRef.current = state;
   const [flash, setFlash] = useState<Flash>(null);
   const flashTimer = useRef<number | undefined>(undefined);
-  // Where Peek looks, in physical screen pixels: the mouse, or the green outline during an
-  // answer. `origin` is where this window sits, so he can tell where his own eyes are.
+  // Where Halo looks, in physical screen pixels: the mouse, or the green outline during an
+  // answer. `origin` is where this window sits, so it can tell where its own eyes are.
   const [pointer, setPointer] = useState<[number, number] | null>(null);
   const [lookTarget, setLookTarget] = useState<[number, number] | null>(null);
   const [origin, setOrigin] = useState<[number, number]>([0, 0]);
@@ -275,7 +275,7 @@ export function Notch() {
     }
   }
 
-  // A short reaction from Peek (a happy hop when finished, ducking down on Esc).
+  // A short reaction from Halo (a happy hop when finished, ducking down on Esc).
   function flashMood(f: Exclude<Flash, null>, ms: number) {
     window.clearTimeout(flashTimer.current);
     setFlash(f);
@@ -365,7 +365,7 @@ export function Notch() {
   const busy = isBusy(state.phase);
   const greeting = state.connected && !settings.tip_seen && !showSettings;
   const mood = moodFor(state, flash, greeting);
-  const peekTarget = mood === "showing" ? lookTarget : mood === "listening" || mood === "idle" ? pointer : null;
+  const mascotTarget = mood === "showing" ? lookTarget : mood === "listening" || mood === "idle" ? pointer : null;
   const step = currentStep(state);
   // A lesson keeps the notch small: the whiteboard and the voice do the explaining.
   const expanded =
@@ -374,8 +374,8 @@ export function Notch() {
   return (
     <div ref={root} className="notch-root" data-corner={settings.notch_corner}>
       <div className="perch">
-        <div className="peek-seat">
-          <Peek mood={mood} target={peekTarget} origin={origin} />
+        <div className="mascot-seat">
+          <Mascot mood={mood} target={mascotTarget} origin={origin} />
         </div>
       {expanded ? (
         <section className="card box" aria-live="polite">

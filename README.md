@@ -1,11 +1,11 @@
 <div align="center">
 
-# 🧑‍🏫 Beside You
+# 🧑‍🏫 Halo
 
 ### Your patient tutor, always by your side.
 
 **Hold one key, point at anything on your screen, ask, and learn how it works.**
-Beside You looks at your screen only when you ask, answers out loud, and shows you: it highlights things in place, draws a short lesson on a whiteboard, or guides you through software one click at a time while you do the clicking.
+Halo looks at your screen only when you ask, answers out loud, and shows you: it highlights things in place, draws a short lesson on a whiteboard, or guides you through software one click at a time while you do the clicking.
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)](#-status)
@@ -21,16 +21,16 @@ Beside You looks at your screen only when you ask, answers out loud, and shows y
 
 ---
 
-## ✨ Why Beside You?
+## ✨ Why Halo?
 
 Most AI assistants answer with a wall of text. Learning doesn't work that way.
 When a friend teaches you, they **look at your screen**, **point at things** and **talk you through it**, a step at a time.
 
-Beside You does that, for any tool or any subject:
+Halo does that, for any tool or any subject:
 
 > *"What does this button do?"* · *"Why is this formula wrong?"* · *"How do I add a column here?"* · *"What is compound interest?"*
 
-And it never takes over. **Beside You is strictly advisory: it never clicks, types or acts for you, not even in guide mode.** It helps you understand, so you can do it yourself.
+And it never takes over. **Halo is strictly advisory: it never clicks, types or acts for you, not even in guide mode.** It helps you understand, so you can do it yourself.
 
 ---
 
@@ -39,7 +39,7 @@ And it never takes over. **Beside You is strictly advisory: it never clicks, typ
 | | Feature | What it means for you |
 |---|---|---|
 | 🟣 | **A small notch at the top of the screen** | One bar that says what the app is doing in a few words: Listening, Looking, Thinking, step 1 of 3, Done. No windows to manage. |
-| 🟢 | **Peek, your helper** | A small green character holding on to the top of the notch. His face shows what is happening, and his eyes follow your mouse. |
+| 🟢 | **Halo, your helper** | A little green planet with a gold ring, holding on to the top of the notch. Its face shows what is happening, and its eyes follow your mouse. |
 | ✍️ | **Explain what you select** | Select some text in any app and a small tile offers Explain or Ask… right under it. It reads the selection without touching your clipboard, and you can turn it off. |
 | ⌨️ | **Hold to talk** | Hold Ctrl+Space (Option+Space on macOS, changeable), say your question, let go. Your voice is turned into text on your own computer, and you can always type instead. Esc stops everything at any time. |
 | ⭕ | **Circle to point** | While holding the key, drag a loop around a button, a chart or a paragraph. The app sees exactly what you mean. |
@@ -120,10 +120,10 @@ flowchart LR
 |---|---|---|
 | Desktop app | [`apps/desktop`](apps/desktop) | Notch, hotkey, overlay, screenshot, settings |
 | Backend | [`backend`](backend) | FastAPI server and WebSocket |
-| Reasoning | [`backend/src/beside_you/reasoning`](backend/src/beside_you/reasoning) | The answer format and the instructions sent to the model |
-| Vision | [`backend/src/beside_you/vision`](backend/src/beside_you/vision) | Prepares the screenshot and marks the user's circle |
-| Voice | [`backend/src/beside_you/voice`](backend/src/beside_you/voice) | Speech-to-text (answers are read aloud by the operating system's own voices) |
-| Providers | [`backend/src/beside_you/providers`](backend/src/beside_you/providers) | Local and cloud model adapters |
+| Reasoning | [`backend/src/halo/reasoning`](backend/src/halo/reasoning) | The answer format and the instructions sent to the model |
+| Vision | [`backend/src/halo/vision`](backend/src/halo/vision) | Prepares the screenshot and marks the user's circle |
+| Voice | [`backend/src/halo/voice`](backend/src/halo/voice) | Speech-to-text (answers are read aloud by the operating system's own voices) |
+| Providers | [`backend/src/halo/providers`](backend/src/halo/providers) | Local and cloud model adapters |
 | Grounding eval | [`backend/evals/grounding`](backend/evals/grounding) | Measures how well a model picks the mode and points at the right thing |
 | Protocol | [`protocol`](protocol) | Message contract between desktop and backend |
 
@@ -157,7 +157,7 @@ Read more in [docs/architecture.md](docs/architecture.md).
 - [x] Notch bar at the top of the screen
 - [x] Hold-to-talk key (Ctrl+Space by default, changeable), Esc to stop
 - [x] Movable notch that snaps to a corner, answers shown one step at a time with a green outline on the real screen
-- [x] Peek, the helper on the notch, with a face for each moment
+- [x] Halo, the helper on the notch, with a face for each moment
 - [x] Circle anything on screen while holding the key
 - [x] One screenshot on release, kept in memory only
 - [x] Typed questions answered by a local model (Ollama + Qwen3-VL)
@@ -172,7 +172,7 @@ Read more in [docs/architecture.md](docs/architecture.md).
 
 ## 🚀 Getting started
 
-> ⚠️ Beside You is in **pre-alpha**: there is no installer yet. Once the first release ships, you'll be able to download it from [Releases](https://github.com/samuelOndata/beside-you/releases).
+> ⚠️ Halo is in **pre-alpha**: there is no installer yet. Once the first release ships, you'll be able to download it from [Releases](https://github.com/samuelOndata/beside-you/releases).
 
 ### Hardware for the free local model
 
@@ -235,14 +235,14 @@ docker compose run --rm backend pytest    # backend tests in the container
 |---|---|
 | **Windows + NVIDIA GPU** | Docker Desktop with the WSL2 backend, then `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build` |
 | **Linux + NVIDIA GPU** | Install the NVIDIA Container Toolkit, then use the same GPU command |
-| **macOS** | Docker can't use the Apple GPU. Install [Ollama](https://ollama.com) natively, then run only the backend: `BESIDE_YOU_OLLAMA_URL=http://host.docker.internal:11434 docker compose up --build --no-deps backend` |
+| **macOS** | Docker can't use the Apple GPU. Install [Ollama](https://ollama.com) natively, then run only the backend: `HALO_OLLAMA_URL=http://host.docker.internal:11434 docker compose up --build --no-deps backend` |
 | **No GPU** | Works on CPU, but answers will be slow with a vision model |
 
 ---
 
 ## 🤝 Contributing
 
-Beside You is open source and contributions are very welcome, from bug reports to new providers.
+Halo is open source and contributions are very welcome, from bug reports to new providers.
 
 1. Read [CONTRIBUTING.md](CONTRIBUTING.md)
 2. Pick an issue or open one to discuss your idea
@@ -250,7 +250,7 @@ Beside You is open source and contributions are very welcome, from bug reports t
 
 Two golden rules for every contribution:
 
-- **Advisory only.** Beside You explains and points. It never clicks, types or acts on the user's behalf.
+- **Advisory only.** Halo explains and points. It never clicks, types or acts on the user's behalf.
 - **Privacy first.** No data leaves the device without the user's explicit choice, and nothing is stored after an answer ends.
 
 ---
@@ -263,7 +263,7 @@ Licensed under the [Apache License 2.0](LICENSE).
 
 ---
 
-**Beside You sees what you see, understands what you ask, and teaches you to do it yourself.**
+**Halo sees what you see, understands what you ask, and teaches you to do it yourself.**
 
 *It's not an AI that takes over your computer. It's an AI that makes you more capable of using it.*
 

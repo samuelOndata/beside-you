@@ -1,4 +1,4 @@
-/* Beside You: "Whisper" look. One small dark box, one sentence at a time. */
+/* Halo: "Whisper" look. One small dark box, one sentence at a time. */
 
 :root {
   --surface: #16171a;
@@ -12,7 +12,9 @@
   --on-accent: #0e2a1e;
   --input-red: #e5484d;
   --guide-stroke: #2f9e6e;
-  --shadow: 0 8px 26px rgba(0, 0, 0, 0.3);
+  /* Stays inside the 8 px of room around every box: a wider shadow is cut off at the window's
+     edge and shows as a faint rectangle behind the bar. */
+  --shadow: 0 1px 5px rgba(0, 0, 0, 0.28);
   font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -28,7 +30,7 @@
     --keycap-border: #d5d8de;
     --accent: #2f7d5b;
     --on-accent: #ffffff;
-    --shadow: 0 8px 26px rgba(0, 0, 0, 0.12);
+    --shadow: 0 1px 5px rgba(0, 0, 0, 0.14);
   }
 }
 
@@ -182,30 +184,37 @@ button { font: inherit; color: inherit; }
   display: flex; flex-direction: column; gap: 8px;
 }
 
-/* ---------- Peek, sitting on the notch ---------- */
+/* ---------- Halo, the helper sitting on the notch ---------- */
 
-.perch { position: relative; padding-top: 36px; display: flex; flex-direction: column; }
-.peek-seat { position: absolute; top: 0; left: 30px; pointer-events: none; line-height: 0; z-index: 1; }
-.notch-root[data-corner$="right"] .peek-seat { left: auto; right: 30px; }
-.peek { overflow: visible; display: block; transform: translateY(3.4px); }
-.peek-body { transition: transform 260ms cubic-bezier(.3, 1.4, .5, 1); }
-.peek-pupil { transition: transform 90ms linear; }
-@keyframes peek-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
-.peek-blink { animation: peek-blink 4.5s infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes peek-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -2px; } }
-.mood-idle .peek-body > *, .mood-wink .peek-body > * { animation: peek-bob 3s ease-in-out infinite; }
-@keyframes peek-scan { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
-.peek-scan { animation: peek-scan 1.4s ease-in-out infinite; }
-@keyframes peek-hop { 0%, 100% { translate: 0 0; } 30% { translate: 0 -9px; } 60% { translate: 0 0; } }
-.mood-done .peek-body > * { animation: peek-hop 0.8s ease-in-out 2; }
-.peek-dot { animation: fade 1.2s infinite ease-in-out; }
-.peek-dot.d2 { animation-delay: 0.2s; }
-.peek-dot.d3 { animation-delay: 0.4s; }
-.peek-rec { animation: fade 1.2s infinite ease-in-out; }
-@keyframes peek-z { 0% { opacity: 0; translate: 0 0; } 50% { opacity: 1; } 100% { opacity: 0; translate: 8px -12px; } }
-.peek-z { animation: peek-z 2.4s infinite; font-family: Inter, sans-serif; }
+.perch { position: relative; padding-top: 40px; display: flex; flex-direction: column; }
+.mascot-seat { position: absolute; top: 0; left: 30px; pointer-events: none; line-height: 0; z-index: 1; }
+.notch-root[data-corner$="right"] .mascot-seat { left: auto; right: 30px; }
+.mascot { overflow: visible; display: block; transform: translateY(1px); }
+.mascot-body { transition: transform 260ms cubic-bezier(.3, 1.4, .5, 1); }
+.mascot-pupil { transition: transform 90ms linear; }
+.mascot-ring { transform-origin: 0 -58px; transition: transform 420ms cubic-bezier(.3, 1.4, .5, 1); }
+.mascot-sign { fill: var(--accent); }
+@keyframes mascot-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+.mascot-blink { animation: mascot-blink 4.5s infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes mascot-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+.mood-idle .mascot-float, .mood-wink .mascot-float, .mood-showing .mascot-float { animation: mascot-bob 3s ease-in-out infinite; }
+@keyframes mascot-scan { 0%, 100% { transform: translateX(-6px); } 50% { transform: translateX(8px); } }
+.mascot-scan { animation: mascot-scan 1.4s ease-in-out infinite; }
+@keyframes mascot-hop { 0%, 100% { translate: 0 0; } 30% { translate: 0 -9px; } 60% { translate: 0 0; } }
+.mood-done .mascot-float { animation: mascot-hop 0.8s ease-in-out 2; }
+/* Thinking: the ring keeps swinging around the ball. */
+@keyframes mascot-swing { 0%, 100% { rotate: 0deg; } 50% { rotate: -26deg; } }
+.mood-thinking .mascot-ring { animation: mascot-swing 1.5s ease-in-out infinite; }
+@keyframes mascot-talk { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.45); } }
+.mascot-talk { animation: mascot-talk 0.42s ease-in-out infinite; transform-box: fill-box; transform-origin: top; }
+.mascot-dot { animation: fade 1.2s infinite ease-in-out; }
+.mascot-dot.d2 { animation-delay: 0.2s; }
+.mascot-dot.d3 { animation-delay: 0.4s; }
+.mascot-rec { animation: fade 1.2s infinite ease-in-out; }
+@keyframes mascot-z { 0% { opacity: 0; translate: 0 0; } 50% { opacity: 1; } 100% { opacity: 0; translate: 8px -12px; } }
+.mascot-z { animation: mascot-z 2.4s infinite; font-family: Inter, sans-serif; }
 @media (prefers-reduced-motion: reduce) {
-  .peek *, .peek { animation: none !important; transition: none !important; }
+  .mascot *, .mascot { animation: none !important; transition: none !important; }
 }
 
 /* ---------- Explain / Ask tile under selected text ---------- */
@@ -245,8 +254,8 @@ html[data-window="tile"] #root { padding: 8px; }
 .notch-root[data-corner^="middle"] .pill .keycaps { flex-direction: column; }
 .notch-root[data-corner^="middle"] .pill .keycap { writing-mode: vertical-rl; height: auto; padding: 7px 0; width: 26px; }
 .notch-root[data-corner^="middle"] .pill .grip { transform: rotate(90deg); }
-/* Peek holds the top end of the bar: his centre (30 px into his drawing) over the bar's centre. */
-.notch-root[data-corner^="middle"] .perch:has(> .pill) .peek-seat { left: -6px; right: auto; }
+/* Halo holds the top end of the bar: its centre (30 px into its drawing) over the bar's centre. */
+.notch-root[data-corner^="middle"] .perch:has(> .pill) .mascot-seat { left: -6px; right: auto; }
 
 /* ---------- A lesson playing: small pill with its controls ---------- */
 

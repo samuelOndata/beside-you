@@ -1,10 +1,10 @@
-"""Runtime settings. Override with env vars, e.g. BESIDE_YOU_PORT=9000."""
+"""Runtime settings. Override with env vars, e.g. HALO_PORT=9000."""
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="BESIDE_YOU_")
+    model_config = SettingsConfigDict(env_prefix="HALO_")
 
     host: str = "127.0.0.1"
     port: int = 8765

@@ -3,10 +3,10 @@ import json
 import httpx
 import pytest
 
-from beside_you.evaluation import lands_on, score_case
-from beside_you.providers.base import VisionRequest
-from beside_you.providers.ollama import OllamaVision
-from beside_you.reasoning.answer import AnswerParseError, Box, parse_answer
+from halo.evaluation import lands_on, score_case
+from halo.providers.base import VisionRequest
+from halo.providers.ollama import OllamaVision
+from halo.reasoning.answer import AnswerParseError, Box, parse_answer
 
 
 def test_box_from_0_1000_corners() -> None:
@@ -123,7 +123,7 @@ def test_score_whiteboard_needs_a_drawing() -> None:
 
 
 def test_prompt_hints() -> None:
-    from beside_you.reasoning.prompt import user_prompt
+    from halo.reasoning.prompt import user_prompt
 
     assert "circled" in user_prompt("What is this?", circled=True, pointer=(0.5, 0.5))
     assert "[250, 750]" in user_prompt("What is this?", pointer=(0.25, 0.75))

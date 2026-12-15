@@ -1,7 +1,7 @@
 [package]
-name = "beside-you"
+name = "halo"
 version = "0.1.0"
-description = "Beside You desktop shell"
+description = "Halo desktop shell"
 license = "Apache-2.0"
 edition = "2021"
 

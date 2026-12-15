@@ -1,7 +1,7 @@
 // Prevents an extra console window on Windows in release.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-//! Beside You desktop shell: the notch, the transparent overlay for circling and highlights,
+//! Halo desktop shell: the notch, the transparent overlay for circling and highlights,
 //! the talk key and the one screenshot. It never clicks or types into other apps: the overlay
 //! only draws, and it lets clicks through except while the key is held or a question is typed
 //! under a circle.
@@ -91,7 +91,7 @@ struct Cursor {
 }
 
 /// Tell the notch where the mouse is, about 25 times a second and only when it moved, so
-/// Peek's eyes can follow it anywhere on the screen. Reading the pointer position does not
+/// Halo's eyes can follow it anywhere on the screen. Reading the pointer position does not
 /// touch other apps.
 fn stream_cursor(app: AppHandle) {
     std::thread::spawn(move || {
@@ -538,7 +538,7 @@ fn start_backend(state: &AppState, exe_dir: PathBuf) {
     if sidecar::backend_is_up() {
         return; // someone already runs one (Docker, a terminal...)
     }
-    let env_cmd = std::env::var("BESIDE_YOU_BACKEND_CMD").ok();
+    let env_cmd = std::env::var("HALO_BACKEND_CMD").ok();
     match sidecar::find_backend(&exe_dir, &sidecar::repo_backend_dir(), env_cmd) {
         Some(launch) => match sidecar::spawn(&launch) {
             Ok(child) => *state.backend.lock().unwrap() = Some(child),
@@ -603,7 +603,7 @@ fn main() {
             quit
         ])
         .build(tauri::generate_context!())
-        .expect("error while building Beside You");
+        .expect("error while building Halo");
 
     app.run(|app, event| {
         if let RunEvent::Exit = event {
