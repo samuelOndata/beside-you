@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/samuelOndata/beside-you/protocol/messages.schema.json",
+  "$id": "https://github.com/samuelOndata/halo/protocol/messages.schema.json",
   "title": "Halo WebSocket messages",
   "version": "0.5.0",
   "oneOf": [

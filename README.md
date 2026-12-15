@@ -172,7 +172,7 @@ Read more in [docs/architecture.md](docs/architecture.md).
 
 ## 🚀 Getting started
 
-> ⚠️ Halo is in **pre-alpha**: there is no installer yet. Once the first release ships, you'll be able to download it from [Releases](https://github.com/samuelOndata/beside-you/releases).
+> ⚠️ Halo is in **pre-alpha**: there is no installer yet. Once the first release ships, you'll be able to download it from [Releases](https://github.com/samuelOndata/halo/releases).
 
 ### Hardware for the free local model
 
@@ -194,8 +194,8 @@ Read more in [docs/architecture.md](docs/architecture.md).
 
 ```bash
 # 1. Clone
-git clone https://github.com/samuelOndata/beside-you.git
-cd beside-you
+git clone https://github.com/samuelOndata/halo.git
+cd halo
 
 # 2. Pull the default local vision model (the instruct variant answers straight away)
 ollama pull qwen3-vl:4b-instruct
