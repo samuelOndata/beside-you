@@ -36,6 +36,8 @@ struct Inner {
     pointer: Option<(f64, f64)>,
     /// Text the user selected in another app, while the Explain / Ask tile is offered.
     selected: Option<(String, (f64, f64))>,
+    /// Where the mouse was while the bar was being dragged, up to the moment it was let go.
+    drag_mouse: Option<(f64, f64)>,
 }
 
 struct AppState {
@@ -56,6 +58,7 @@ struct SettingsView {
     hotkey: String,
     default_hotkey: &'static str,
     notch_corner: String,
+    tucked: String,
     tip_seen: bool,
     read_aloud: bool,
     selection_tile: bool,
@@ -68,6 +71,7 @@ impl SettingsView {
             hotkey: s.hotkey.clone(),
             default_hotkey: DEFAULT_HOTKEY,
             notch_corner: s.notch_corner.clone(),
+            tucked: s.tucked.clone(),
             tip_seen: s.tip_seen,
             read_aloud: s.read_aloud,
             selection_tile: s.selection_tile,
@@ -346,16 +350,28 @@ fn notch_monitor(notch: &WebviewWindow) -> Result<Monitor, String> {
         .ok_or_else(|| "no monitor".into())
 }
 
-/// Resize the notch to fit its content, in its chosen spot.
+/// Resize the notch to fit its content, in its chosen spot, or at the screen edge when only
+/// Halo is peeking in.
 #[tauri::command]
-fn fit_notch(app: AppHandle, state: State<AppState>, width: f64, height: f64) -> Result<(), String> {
+fn fit_notch(app: AppHandle, state: State<AppState>, width: f64, height: f64, tucked: bool) -> Result<(), String> {
     let notch = window(&app, "notch")?;
     let monitor = notch_monitor(&notch)?;
     let scale = monitor.scale_factor();
     notch.set_size(LogicalSize::new(width, height)).map_err(|e| e.to_string())?;
-    let corner = state.settings.lock().unwrap().notch_corner.clone();
-    let (x, y) =
-        layout::place(&corner, rect_of(&monitor), (width * scale) as i32, (height * scale) as i32, scale);
+    let settings = state.settings.lock().unwrap().clone();
+    let (w, h) = ((width * scale) as i32, (height * scale) as i32);
+    let (x, y) = if tucked && !settings.tucked.is_empty() {
+        let area = monitor.work_area();
+        let area = Rect {
+            x: area.position.x,
+            y: area.position.y,
+            w: area.size.width as i32,
+            h: area.size.height as i32,
+        };
+        layout::place_tucked(&settings.tucked, settings.tucked_at, area, w, h)
+    } else {
+        layout::place(&settings.notch_corner, rect_of(&monitor), w, h, scale)
+    };
     notch.set_position(PhysicalPosition::new(x, y)).map_err(|e| e.to_string())
 }
 
@@ -379,27 +395,87 @@ fn notch_drag_start(app: AppHandle) -> Result<(), String> {
         .collect();
     cover(&app, rect, false)?;
     let _ = app.emit("snap-spots", SnapSpots { spots });
+    follow_drag(app);
     Ok(())
 }
 
-/// The user let go of the notch: snap it to the nearest spot and remember it.
+/// True while the left mouse button is held. Only known on Windows.
+fn mouse_held() -> bool {
+    #[cfg(windows)]
+    return selection::platform::left_button_down();
+    #[cfg(not(windows))]
+    false
+}
+
+/// Remember where the mouse is for as long as the bar is dragged. Windows pushes a bar that is
+/// let go above the screen back down, so its own position does not tell that it left.
+fn follow_drag(app: AppHandle) {
+    let note = move |app: &AppHandle| {
+        let at = app.cursor_position().ok().map(|p| (p.x, p.y));
+        app.state::<AppState>().inner.lock().unwrap().drag_mouse = at;
+    };
+    note(&app);
+    std::thread::spawn(move || {
+        while mouse_held() {
+            note(&app);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    });
+}
+
+/// The user let go of the notch: tuck it away if it was dragged off the screen, otherwise snap
+/// it to the nearest spot. Either way it is remembered. Gives nothing while still dragging.
 #[tauri::command]
-fn notch_drag_end(app: AppHandle, state: State<AppState>) -> Result<String, String> {
+fn notch_drag_end(app: AppHandle, state: State<AppState>) -> Result<Option<SettingsView>, String> {
+    if mouse_held() {
+        return Ok(None);
+    }
     let notch = window(&app, "notch")?;
     let monitor = notch_monitor(&notch)?;
     let pos = notch.outer_position().map_err(|e| e.to_string())?;
     let size = notch.outer_size().map_err(|e| e.to_string())?;
     let dropped = Rect { x: pos.x, y: pos.y, w: size.width as i32, h: size.height as i32 };
-    let corner = layout::nearest_corner(dropped, rect_of(&monitor), monitor.scale_factor());
-    {
+    let _ = app.emit("snap-spots", SnapSpots { spots: vec![] });
+    let mouse = {
+        let followed = state.inner.lock().unwrap().drag_mouse.take();
+        let now = app.cursor_position().ok().map(|p| (p.x, p.y));
+        if cfg!(windows) { followed } else { now }
+    };
+    let here = rect_of(&monitor);
+    let others: Vec<Rect> = app
+        .available_monitors()
+        .map_err(|e| e.to_string())?
+        .iter()
+        .map(rect_of)
+        .filter(|r| *r != here)
+        .collect();
+    let tucked = mouse.and_then(|m| layout::tuck_edge(m, dropped, here, &others, monitor.scale_factor()));
+    if let Some((edge, along)) = tucked {
+        let mut settings = state.settings.lock().unwrap();
+        settings.tucked = edge.to_string();
+        settings.tucked_at = along;
+        save(&state, &settings)?;
+        return Ok(Some(SettingsView::of(&settings)));
+    }
+    let corner = layout::nearest_corner(dropped, here, monitor.scale_factor());
+    let view = {
         let mut settings = state.settings.lock().unwrap();
         settings.notch_corner = corner.to_string();
         save(&state, &settings)?;
-    }
+        SettingsView::of(&settings)
+    };
     let (x, y) = layout::place(corner, rect_of(&monitor), dropped.w, dropped.h, monitor.scale_factor());
     notch.set_position(PhysicalPosition::new(x, y)).map_err(|e| e.to_string())?;
-    let _ = app.emit("snap-spots", SnapSpots { spots: vec![] });
-    Ok(corner.to_string())
+    Ok(Some(view))
+}
+
+/// The user clicked Halo peeking in: bring the bar back to its spot.
+#[tauri::command]
+fn notch_untuck(state: State<AppState>) -> Result<SettingsView, String> {
+    let mut settings = state.settings.lock().unwrap();
+    settings.tucked = String::new();
+    save(&state, &settings)?;
+    Ok(SettingsView::of(&settings))
 }
 
 #[derive(Clone, Serialize)]
@@ -578,7 +654,7 @@ fn main() {
                 let _ = handle.emit("hotkey-error", e);
             }
             window(&handle, "overlay")?.set_ignore_cursor_events(true)?;
-            fit_notch(handle.clone(), handle.state::<AppState>(), 260.0, 44.0)?;
+            fit_notch(handle.clone(), handle.state::<AppState>(), 260.0, 44.0, false)?;
             window(&handle, "notch")?.show()?;
             stream_cursor(handle.clone());
             watch_selection(handle.clone());
@@ -597,6 +673,7 @@ fn main() {
             fit_notch,
             notch_drag_start,
             notch_drag_end,
+            notch_untuck,
             tile_choose,
             hide_tile,
             backend_up,

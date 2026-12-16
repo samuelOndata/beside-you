@@ -1,7 +1,7 @@
 // Halo, the helper: a little green planet with a gold ring, holding on to the top edge of the
 // notch. Drawn in SVG units where the edge it grips is y = 0 and its middle is x = 0.
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { followsTarget, pupilOffset, type Mood } from "../lib/mascot";
+import { EDGE_TURN, followsTarget, pupilOffset, turnLook, type Edge, type Mood } from "../lib/mascot";
 
 const GREEN = "#7CC4A4";
 const INK = "#12241C";
@@ -21,6 +21,8 @@ type Props = {
   target: [number, number] | null;
   /** Top-left of this window, in physical screen pixels. */
   origin: [number, number];
+  /** Peeking in from this screen edge, with the bar tucked away. */
+  edge?: Edge;
 };
 
 /** How the body sits and how its ring tilts, for each mood. */
@@ -33,7 +35,11 @@ const POSE: Partial<Record<Mood, { lift?: number; tilt?: number; ringUp?: number
   hiding: { lift: -125 },
 };
 
-export function Mascot({ mood, target, origin }: Props) {
+/** How far it sinks behind the screen edge while it peeks: the eyes stay in view. */
+const PEEK_SINK = 22;
+
+export function Mascot({ mood, target, origin, edge }: Props) {
+  const turn = edge ? EDGE_TURN[edge] : 0;
   const ref = useRef<SVGSVGElement>(null);
   const [look, setLook] = useState<[number, number]>([0, 0]);
 
@@ -47,13 +53,15 @@ export function Mascot({ mood, target, origin }: Props) {
     const box = svg.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
     // The point between the eyes, in physical screen pixels.
-    const eye: [number, number] = [
-      origin[0] + (box.left + ((FACE.x - VIEW.x) / VIEW.w) * box.width) * dpr,
-      origin[1] + (box.top + ((FACE.y - VIEW.y) / VIEW.h) * box.height) * dpr,
-    ];
+    const eye: [number, number] = edge
+      ? [origin[0] + (box.left + box.width / 2) * dpr, origin[1] + (box.top + box.height / 2) * dpr]
+      : [
+          origin[0] + (box.left + ((FACE.x - VIEW.x) / VIEW.w) * box.width) * dpr,
+          origin[1] + (box.top + ((FACE.y - VIEW.y) / VIEW.h) * box.height) * dpr,
+        ];
     // Reach the furthest look for anything more than ~150 CSS px away.
-    setLook(pupilOffset([eye[0] / dpr, eye[1] / dpr], [target[0] / dpr, target[1] / dpr], 14));
-  }, [mood, target?.[0], target?.[1], origin[0], origin[1]]);
+    setLook(turnLook(pupilOffset([eye[0] / dpr, eye[1] / dpr], [target[0] / dpr, target[1] / dpr], 14), turn));
+  }, [mood, edge, target?.[0], target?.[1], origin[0], origin[1]]);
 
   const { lift = 0, tilt = -14, ringUp = 0 } = POSE[mood] ?? {};
   const ring = { transform: `translateY(${-ringUp}px) rotate(${tilt}deg)` };
@@ -61,7 +69,7 @@ export function Mascot({ mood, target, origin }: Props) {
   return (
     <svg
       ref={ref}
-      className={`mascot mood-${mood}`}
+      className={`mascot mood-${mood}${edge ? " peeking" : ""}`}
       width={VIEW.w * SCALE}
       height={VIEW.h * SCALE}
       viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`}
@@ -78,7 +86,7 @@ export function Mascot({ mood, target, origin }: Props) {
         </clipPath>
       </defs>
       <g clipPath="url(#mascot-above-edge)">
-        <g className="mascot-body" style={{ transform: `translateY(${-lift}px)` }}>
+        <g className="mascot-body" style={{ transform: `translateY(${(edge ? PEEK_SINK : 0) - lift}px)` }}>
           <g className="mascot-float">
             {/* The ring passes behind the ball, then in front of it. */}
             <g className="mascot-ring" style={ring}>

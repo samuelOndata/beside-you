@@ -38,6 +38,23 @@ export function moodFor(state: NotchState, flash: Flash = null, greeting = false
   }
 }
 
+/** Screen edges the bar can be tucked away behind, leaving only Halo peeking in. */
+export type Edge = "left" | "right" | "top" | "bottom";
+
+/** How far Halo is turned so it holds on to that edge, in degrees. */
+export const EDGE_TURN: Record<Edge, number> = { bottom: 0, left: 90, top: 180, right: -90 };
+
+/** The bar stays away only while nothing is going on: a question brings it back for a while. */
+export function isTucked(tucked: Edge | "", phase: NotchState["phase"], showSettings: boolean): boolean {
+  return tucked !== "" && phase === "idle" && !showSettings;
+}
+
+/** A direction on the screen, as seen by a head turned by `degrees`. */
+export function turnLook([x, y]: [number, number], degrees: number): [number, number] {
+  const a = (-degrees * Math.PI) / 180;
+  return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+}
+
 /** Moods where its eyes follow a point (the mouse, or the green outline). */
 export function followsTarget(mood: Mood): boolean {
   return mood === "listening" || mood === "showing" || mood === "idle";

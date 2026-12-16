@@ -20,6 +20,8 @@ pub const CORNERS: &[&str] =
 pub fn is_upright(corner: &str) -> bool {
     corner.starts_with("middle-")
 }
+/// The edges the bar can be tucked away behind.
+pub const EDGES: &[&str] = &["left", "right", "top", "bottom"];
 pub const DEFAULT_CORNER: &str = "top-center";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,6 +29,10 @@ pub const DEFAULT_CORNER: &str = "top-center";
 pub struct Settings {
     pub hotkey: String,
     pub notch_corner: String,
+    /// The screen edge Halo peeks in from while the bar is tucked away, or empty.
+    pub tucked: String,
+    /// How far along that edge, 0 to 1000.
+    pub tucked_at: u32,
     pub tip_seen: bool,
     pub read_aloud: bool,
     /// Show the small Explain / Ask tile when text is selected in another app.
@@ -40,6 +46,8 @@ impl Default for Settings {
         Self {
             hotkey: DEFAULT_HOTKEY.to_string(),
             notch_corner: DEFAULT_CORNER.to_string(),
+            tucked: String::new(),
+            tucked_at: 500,
             tip_seen: false,
             read_aloud: true,
             selection_tile: true,
@@ -79,6 +87,9 @@ impl Settings {
         if !CORNERS.contains(&settings.notch_corner.as_str()) {
             settings.notch_corner = DEFAULT_CORNER.to_string();
         }
+        if !EDGES.contains(&settings.tucked.as_str()) {
+            settings.tucked = String::new();
+        }
         settings
     }
 
@@ -114,6 +125,8 @@ mod tests {
         let settings = Settings {
             hotkey: "Ctrl+Shift+K".into(),
             notch_corner: "bottom-right".into(),
+            tucked: "left".into(),
+            tucked_at: 250,
             tip_seen: true,
             read_aloud: false,
             selection_tile: false,
@@ -127,10 +140,11 @@ mod tests {
     fn bad_values_fall_back_to_defaults() {
         let path = temp_file("bad");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, r#"{"hotkey": "Q", "notch_corner": "middle", "tip_seen": true}"#).unwrap();
+        std::fs::write(&path, r#"{"hotkey": "Q", "notch_corner": "middle", "tucked": "inside", "tip_seen": true}"#).unwrap();
         let settings = Settings::load(&path);
         assert_eq!(settings.hotkey, DEFAULT_HOTKEY);
         assert_eq!(settings.notch_corner, DEFAULT_CORNER);
+        assert_eq!(settings.tucked, "");
         assert!(settings.tip_seen, "valid fields are kept");
     }
 

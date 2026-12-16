@@ -2,12 +2,15 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import type { Edge } from "../lib/mascot";
 import { keycaps, shortcutFromEvent } from "../lib/hotkey";
 
 export type SettingsView = {
   hotkey: string;
   default_hotkey: string;
   notch_corner: string;
+  /** Screen edge Halo peeks in from while the bar is tucked away, or "". */
+  tucked: Edge | "";
   tip_seen: boolean;
   read_aloud: boolean;
   selection_tile: boolean;

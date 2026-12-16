@@ -30,7 +30,7 @@ import { keycaps } from "../lib/hotkey";
 import { AlertIcon, CheckIcon, EyeIcon, GearIcon, GripIcon, LoopIcon, ThinkingDots } from "./icons";
 import { SettingsPopover, type SettingsView } from "./SettingsPopover";
 import { Mascot } from "./Mascot";
-import { moodFor, type Flash } from "../lib/mascot";
+import { isTucked, moodFor, type Flash } from "../lib/mascot";
 import { pauseSpeaking, resumeSpeaking, speak, stopSpeaking } from "../lib/speech";
 
 type Capture = { image: string; pointer: Point | null };
@@ -48,6 +48,7 @@ const DEFAULT_SETTINGS: SettingsView = {
   hotkey: "Ctrl+Space",
   default_hotkey: "Ctrl+Space",
   notch_corner: "top-center",
+  tucked: "",
   tip_seen: true,
   read_aloud: true,
   selection_tile: true,
@@ -253,6 +254,12 @@ export function Notch() {
     if (state.phase === "idle" && !dragging.current) void invoke("hide_overlay").catch(() => {});
   }, [state.phase, state.loop, state.answer?.id, state.step, state.replay, box?.x, box?.y, box?.w, box?.h]);
 
+  // Dragged off the screen, the bar is put away and only Halo peeks in from that edge. A
+  // question brings the bar back until it is over; clicking Halo brings it back for good.
+  const tucked = isTucked(settings.tucked, state.phase, showSettings);
+  const tuckedRef = useRef(tucked);
+  tuckedRef.current = tucked;
+
   // Keep the window the size of its content, in its spot.
   useLayoutEffect(() => {
     const el = root.current;
@@ -260,13 +267,19 @@ export function Notch() {
     const fit = () => {
       if (dragging.current) return;
       const { width, height } = el.getBoundingClientRect();
-      void invoke("fit_notch", { width: Math.ceil(width), height: Math.ceil(height) }).catch(() => {});
+      void invoke("fit_notch", { width: Math.ceil(width), height: Math.ceil(height), tucked: tuckedRef.current }).catch(() => {});
     };
     const observer = new ResizeObserver(fit);
     observer.observe(el);
     fit();
     return () => observer.disconnect();
-  }, []);
+  }, [tucked, settings.tucked]);
+
+  function untuck() {
+    void invoke<SettingsView>("notch_untuck")
+      .then(setSettings)
+      .catch(() => setSettings((s) => ({ ...s, tucked: "" })));
+  }
 
   function cancelInFlight() {
     const current = stateRef.current;
@@ -331,7 +344,8 @@ export function Notch() {
     if (sent) dispatch({ type: "submit", askId, asked: current.asked });
   }
 
-  // Drag by the grip. The OS moves the window; when it stops moving we snap it to a spot.
+  // Drag by the grip. The OS moves the window; once it is let go we snap it to a spot, or tuck
+  // it away when it was dragged off the screen.
   async function startDrag(e: React.MouseEvent) {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -340,16 +354,23 @@ export function Notch() {
     let timer: number | undefined;
     let stopMoved: (() => void) | undefined;
     const finish = async () => {
-      stopMoved?.();
       window.clearTimeout(timer);
+      let tuckedAway = false;
       try {
-        const corner = await invoke<string>("notch_drag_end");
-        setSettings((s) => ({ ...s, notch_corner: corner }));
-      } finally {
+        const placed = await invoke<SettingsView | null>("notch_drag_end");
+        if (!placed) return settleSoon(150); // still holding the mouse
+        tuckedAway = placed.tucked !== "";
+        setSettings(placed);
+      } catch {
+        // Keep the spot it had.
+      }
+      {
+        stopMoved?.();
         dragging.current = false;
         if (stateRef.current.phase === "idle") void invoke("hide_overlay").catch(() => {});
+        // Tucking away or coming back changes the size, which fits the window by itself.
         const r = root.current?.getBoundingClientRect();
-        if (r) void invoke("fit_notch", { width: Math.ceil(r.width), height: Math.ceil(r.height) }).catch(() => {});
+        if (r && !tuckedAway) void invoke("fit_notch", { width: Math.ceil(r.width), height: Math.ceil(r.height), tucked: tuckedRef.current }).catch(() => {});
       }
     };
     const settleSoon = (ms: number) => {
@@ -370,6 +391,16 @@ export function Notch() {
   // A lesson keeps the notch small: the whiteboard and the voice do the explaining.
   const expanded =
     (state.phase === "answer" && !lesson) || state.phase === "error" || (state.phase === "typing" && !state.loop);
+
+  if (tucked && settings.tucked) {
+    return (
+      <div ref={root} className="notch-root tucked" data-edge={settings.tucked}>
+        <button className="peek" title="Bring the bar back" aria-label="Bring the bar back" onClick={untuck}>
+          <Mascot mood={mood} target={mascotTarget} origin={origin} edge={settings.tucked} />
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div ref={root} className="notch-root" data-corner={settings.notch_corner}>
@@ -484,7 +515,7 @@ export function Notch() {
         </section>
       ) : (
         <div className={`card pill${lesson ? " lesson" : ""}`}>
-          <button className="grip" title="Drag to move" aria-label="Drag to move" onMouseDown={startDrag}>
+          <button className="grip" title="Drag to move, or off the screen to tuck away" aria-label="Drag to move" onMouseDown={startDrag}>
             <GripIcon />
           </button>
           <PillState state={state} hotkey={settings.hotkey} voice={settings.voice_input} />
