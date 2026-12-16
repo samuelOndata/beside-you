@@ -454,6 +454,7 @@ fn notch_drag_end(app: AppHandle, state: State<AppState>) -> Result<Option<Setti
         let mut settings = state.settings.lock().unwrap();
         settings.tucked = edge.to_string();
         settings.tucked_at = along;
+        settings.notch_corner = layout::corner_near(edge, along).to_string();
         save(&state, &settings)?;
         return Ok(Some(SettingsView::of(&settings)));
     }

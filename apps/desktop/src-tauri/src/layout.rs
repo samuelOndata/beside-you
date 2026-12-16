@@ -91,6 +91,17 @@ pub fn tuck_edge(
         .map(|(edge, _, along, _)| (edge, along))
 }
 
+/// The spot closest to where Halo peeks in, so the bar comes back right there.
+pub fn corner_near(edge: &str, along: u32) -> &'static str {
+    let third = (along.min(999) * 3 / 1000) as usize;
+    match edge {
+        "left" => ["top-left", "middle-left", "bottom-left"][third],
+        "right" => ["top-right", "middle-right", "bottom-right"][third],
+        "bottom" => if along < 500 { "bottom-left" } else { "bottom-right" },
+        _ => ["top-left", "top-center", "top-right"][third],
+    }
+}
+
 /// Top-left corner for the tucked-away helper of size (w, h), flush with `edge` of `area`
 /// (the screen without its taskbar), centred `along` (0 to 1000) that edge.
 pub fn place_tucked(edge: &str, along: u32, area: Rect, w: i32, h: i32) -> (i32, i32) {
@@ -148,6 +159,16 @@ mod tests {
         assert_eq!(at((480.0, 1079.0), 453, 1010), Some(("bottom", 250)));
         assert_eq!(at((31.0, 540.0), 4, 470), None, "sitting at the edge is not leaving");
         assert_eq!(at((960.0, 74.0), 933, 4), None);
+    }
+
+    #[test]
+    fn the_bar_comes_back_next_to_where_halo_peeks() {
+        assert_eq!(corner_near("left", 763), "bottom-left");
+        assert_eq!(corner_near("left", 500), "middle-left");
+        assert_eq!(corner_near("right", 100), "top-right");
+        assert_eq!(corner_near("top", 500), "top-center");
+        assert_eq!(corner_near("top", 1000), "top-right");
+        assert_eq!(corner_near("bottom", 900), "bottom-right");
     }
 
     #[test]
