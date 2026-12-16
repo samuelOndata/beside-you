@@ -148,7 +148,7 @@ async def test_ollama_adapter_sends_image_and_schema() -> None:
     assert answer.mode == "guide"
     assert seen["model"] == "qwen3-vl:4b"
     assert seen["stream"] is False and seen["think"] is False
-    assert seen["format"]["required"] == ["mode", "steps"]
+    assert {o["properties"]["mode"]["enum"][0] for o in seen["format"]["anyOf"]} == {"explain", "guide"}
     user = seen["messages"][-1]
     assert user["images"] and "circled" in user["content"]
 

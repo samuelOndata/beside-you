@@ -44,7 +44,7 @@ And it never takes over. **Halo is strictly advisory: it never clicks, types or 
 |---|---|
 | **Hold to talk** | Hold Ctrl+Space (Option+Space on macOS, changeable), say your question, let go. Your voice is turned into text on your own computer, and you can always type instead. Esc stops everything at any time. |
 | **Circle to point** | While holding the key, drag a loop around a button, a chart or a paragraph. Halo sees exactly what you mean. |
-| **Whiteboard lessons** | Halo sketches one diagram by hand while the voice talks: coloured boxes, arrows, numbered stages, icons and formulas appear one by one. Pause, Replay or Simpler at any time. |
+| **Whiteboard lessons** | Halo picks the drawing that fits the question (steps, a cycle, a comparison, a chart, a formula or an idea map) and one pen sketches and writes it while the voice talks. What you circled can appear on the board too. Pause, Replay or Simpler at any time. |
 | **Guided steps** | For "how do I…" questions, it rings the next button on your real screen and says what to do, one step at a time. You do the clicking. |
 | **Explain what you select** | Select text in any app and a small tile offers Explain or Ask… right under it. It reads the selection without touching your clipboard, and you can turn it off. Windows only for now. |
 | **A small bar, not a window** | It sits at the top of the screen, or upright on the left or right edge, and says what is happening in a few words. Halo holds on to it: its face changes with each moment and its eyes follow your mouse. |
@@ -120,7 +120,7 @@ flowchart LR
     VOX -.-> LOCAL
 ```
 
-**One answer format.** Every model adapter returns the same JSON: a `mode` and 1 to 6 `steps`. Each step has `say` (one or two spoken sentences) plus `draw` shapes for the whiteboard or a `target` box (the next control to click). Boxes are fractions (0 to 1) of the screenshot, so they survive downscaling and high-DPI screens.
+**One answer format.** Every model adapter returns the same JSON: a `mode` and 1 to 6 `steps`. Each step has `say` (one or two spoken sentences) plus `draw` shapes for the whiteboard or a `target` box (the next control to click). Models never place shapes: they name a kind of drawing and its items, and the backend lays them out so nothing overlaps. Boxes are fractions (0 to 1) of the screenshot, so they survive downscaling and high-DPI screens.
 
 | Module | Folder | Role |
 |---|---|---|

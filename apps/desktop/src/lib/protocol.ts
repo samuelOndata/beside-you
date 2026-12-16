@@ -1,11 +1,11 @@
-// TypeScript mirror of /protocol/messages.schema.json (version 0.5.0).
+// TypeScript mirror of /protocol/messages.schema.json (version 0.6.0).
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type Point = [number, number];
 export type Mode = "explain" | "whiteboard" | "guide";
 
 export type Shape = {
-  kind: "box" | "circle" | "arrow" | "line" | "label" | "formula" | "icon" | "step";
+  kind: "box" | "circle" | "arrow" | "line" | "label" | "formula" | "icon" | "step" | "picture";
   x?: number;
   y?: number;
   w?: number;
@@ -15,6 +15,14 @@ export type Shape = {
   text?: string;
   color?: "green" | "blue" | "orange" | "red" | "purple" | "grey" | null;
   fill?: boolean;
+  /** Smaller words. */
+  small?: boolean;
+  /** x is the middle of the words, not their left end. */
+  center?: boolean;
+  /** flow: dots run along an arrow; grow: a bar rises. */
+  motion?: "flow" | "grow" | null;
+  /** data URI of a piece of the user's screen, for a picture. */
+  image?: string | null;
 };
 
 export type Step = { say: string; highlight?: Box; target?: Box; draw?: Shape[] };

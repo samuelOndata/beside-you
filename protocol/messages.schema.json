@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/samuelOndata/halo/protocol/messages.schema.json",
   "title": "Halo WebSocket messages",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "oneOf": [
     {
       "$ref": "#/$defs/ask"
@@ -79,7 +79,8 @@
             "label",
             "formula",
             "icon",
-            "step"
+            "step",
+            "picture"
           ]
         },
         "x": {
@@ -123,9 +124,28 @@
         "fill": {
           "type": "boolean",
           "description": "Shade the inside of a box or circle"
+        },
+        "small": {
+          "type": "boolean",
+          "description": "Smaller words"
+        },
+        "center": {
+          "type": "boolean",
+          "description": "x is the middle of the words, not their left end"
+        },
+        "motion": {
+          "enum": [
+            "flow",
+            "grow"
+          ],
+          "description": "flow: dots run along an arrow; grow: a bar rises"
+        },
+        "image": {
+          "type": "string",
+          "description": "data URI of a piece of the user's screen, for a picture"
         }
       },
-      "description": "One whiteboard shape on a 140 x 100 board. `icon` is a single emoji; `step` is a numbered dot."
+      "description": "One whiteboard shape on a 140 x 100 board. `icon` is a single emoji; `step` is a numbered dot; `picture` shows a piece of the user's screen. Words may hold several lines."
     },
     "step": {
       "type": "object",

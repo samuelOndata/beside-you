@@ -27,7 +27,8 @@ The desktop app starts the backend as a sidecar on `127.0.0.1:8765`.
 3. The user types (or, later, speaks) the question. The app sends `ask` with the image, the
    question and the circle's points ([protocol](../protocol)).
 4. The backend draws the circle onto the screenshot in red, downscales it and asks the vision
-   provider for one JSON answer: a mode (`explain`, `whiteboard` or `guide`) and 1 to 6 steps.
+   provider for one JSON answer: a mode (`explain` or `guide`) and its steps. An explanation
+   names a kind of drawing and its items; `reasoning/layout.py` places them on the whiteboard.
    Boxes are fractions (0 to 1) of the screenshot, so they survive downscaling and high-DPI.
 5. The app shows the answer. Esc, or holding the key again, cancels the question in flight.
 

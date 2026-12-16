@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 from halo import __version__
 from halo.config import settings
 from halo.providers.base import VisionRequest
-from halo.reasoning.answer import Answer, AnswerParseError
+from halo.reasoning.answer import Answer, AnswerParseError, Box
 from halo.vision.markup import BadImage, prepare_screenshot
 from halo.voice.stt import VoiceUnavailable, transcriber
 
@@ -117,7 +117,11 @@ async def handle_ask(socket: WebSocket, ask: Ask, provider: AnswerProvider) -> N
         await socket.send_json({"type": "state", "id": ask.id, "state": "thinking"})
         png = await asyncio.to_thread(prepare_screenshot, ask.image, ask.loop)
         request = VisionRequest(
-            image_png=png, question=question, circled=bool(ask.loop), pointer=ask.pointer
+            image_png=png,
+            question=question,
+            circled=bool(ask.loop),
+            pointer=ask.pointer,
+            focus=Box.around(ask.loop) if ask.loop else None,
         )
         answer = await provider.answer(request)
     except asyncio.CancelledError:

@@ -4,6 +4,8 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from halo.reasoning.answer import Box
+
 
 @dataclass
 class VisionRequest:
@@ -12,6 +14,7 @@ class VisionRequest:
     context: list[dict[str, str]] = field(default_factory=list)  # earlier turns
     circled: bool = False  # the user drew a loop on the screenshot
     pointer: tuple[float, float] | None = None  # mouse pointer, fractions of the screenshot
+    focus: Box | None = None  # the area inside the loop
 
 
 class VisionProvider(Protocol):

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { board, initialState, isLesson, marks, readingTime, reduce, simplerQuestion, type Action, type NotchState } from "../notchState";
 import { pickVoice } from "../speech";
-import { pieceDelays, piecesOf, speakingTime } from "../board";
+import { penSlots, penTime, piecesOf, speakingTime } from "../board";
 import type { AnswerMessage } from "../protocol";
 
 const run = (actions: Action[], from: NotchState = { ...initialState, connected: true }) => actions.reduce(reduce, from);
@@ -103,14 +103,24 @@ describe("voice choice", () => {
 });
 
 describe("the sketch grows while the voice talks", () => {
-  it("spreads a step's pieces over its sentence", () => {
-    const sentence = "x".repeat(80); // about 5 seconds to say
-    const d = pieceDelays(4, sentence);
-    expect(d).toHaveLength(4);
-    expect(d[0]).toBe(150);
-    expect(d[3]).toBeGreaterThan(2500);
-    expect(d[3]).toBeLessThan(speakingTime(sentence));
-    expect(pieceDelays(0, "a")).toEqual([]);
+  const shapes = [{ kind: "box" as const }, { kind: "label" as const, text: "Sea water" }, { kind: "arrow" as const }];
+
+  it("draws one piece after the other without a break", () => {
+    const slots = penSlots(shapes, "x".repeat(80));
+    expect(slots).toHaveLength(3);
+    slots.slice(1).forEach((s, i) => {
+      const gap = s.start - (slots[i].start + slots[i].length);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(80);
+    });
+    expect(penSlots([], "a")).toEqual([]);
+  });
+
+  it("takes longer to write longer words, and hurries to finish with a short sentence", () => {
+    expect(penTime({ kind: "label", text: "Evaporation" })).toBeGreaterThan(penTime({ kind: "label", text: "Sea" }));
+    const many = Array.from({ length: 12 }, () => ({ kind: "label" as const, text: "Evaporation" }));
+    const last = penSlots(many, "Short.").at(-1)!;
+    expect(last.start + last.length).toBeLessThan(speakingTime("Short.") + 120);
   });
 
   it("gives every piece a stable id and seed so the wobble never changes", () => {

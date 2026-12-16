@@ -3,8 +3,7 @@
 An answer has a mode (explain, whiteboard or guide) and 1 to 6 steps. Each step has
 `say` (one or two spoken sentences) plus, depending on the mode:
 
-- explain:    `highlight`, a box around the thing on screen this sentence is about
-- whiteboard: `draw`, a few shapes from the small drawing vocabulary
+- explain:    `draw`, the whiteboard shapes sketched while the sentence is spoken
 - guide:      `target`, a box around the next control the user should click
 
 Boxes are fractions (0 to 1) of the screenshot, so they survive downscaling and high-DPI
@@ -20,17 +19,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from halo.reasoning.layout import Item, Plan, compose
+from halo.reasoning.maths import plain_maths
+from halo.reasoning.shapes import BOARD_H, BOARD_W, COLOURS, SHAPE_KINDS, TITLE_BAND, Shape
+from halo.vision.picture import crop_picture
+
 Mode = Literal["explain", "whiteboard", "guide"]
 MODES: tuple[Mode, ...] = ("explain", "whiteboard", "guide")
-
-ShapeKind = Literal["box", "circle", "arrow", "line", "label", "formula", "icon", "step"]
-SHAPE_KINDS: tuple[ShapeKind, ...] = ("box", "circle", "arrow", "line", "label", "formula", "icon", "step")
-Colour = Literal["green", "blue", "orange", "red", "purple", "grey"]
-COLOURS: tuple[Colour, ...] = ("green", "blue", "orange", "red", "purple", "grey")
-
-# The whiteboard is a landscape sheet, 140 units wide and 100 tall.
-BOARD_W = 140.0
-BOARD_H = 100.0
 
 
 class Box(BaseModel):
@@ -55,6 +50,13 @@ class Box(BaseModel):
         y1, y2 = sorted((y1, y2))
         return cls(x=round(x1, 4), y=round(y1, 4), w=round(x2 - x1, 4), h=round(y2 - y1, 4))
 
+    @classmethod
+    def around(cls, points: list[tuple[float, float]]) -> Box:
+        """The smallest box holding every point of a loop."""
+        xs = [min(max(x, 0.0), 1.0) for x, _ in points]
+        ys = [min(max(y, 0.0), 1.0) for _, y in points]
+        return cls(x=min(xs), y=min(ys), w=max(xs) - min(xs), h=max(ys) - min(ys))
+
     def iou(self, other: Box) -> float:
         ix = max(0.0, min(self.x + self.w, other.x + other.w) - max(self.x, other.x))
         iy = max(0.0, min(self.y + self.h, other.y + other.h) - max(self.y, other.y))
@@ -68,21 +70,6 @@ class Box(BaseModel):
             self.x - margin <= px <= self.x + self.w + margin
             and self.y - margin <= py <= self.y + self.h + margin
         )
-
-
-class Shape(BaseModel):
-    """One whiteboard shape, on the 140 x 100 board. `icon` is one emoji; `step` a numbered dot."""
-
-    kind: ShapeKind
-    x: float = 0
-    y: float = 0
-    w: float = 0
-    h: float = 0
-    to_x: float | None = None
-    to_y: float | None = None
-    text: str = ""
-    color: Colour | None = None
-    fill: bool = False
 
 
 class Step(BaseModel):
@@ -127,47 +114,76 @@ _BOX_1000 = {
     "minItems": 4,
     "maxItems": 4,
 }
-RAW_ANSWER_SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "properties": {
-        # "whiteboard" is still accepted when parsing, but models now pick one of these two.
-        "mode": {"type": "string", "enum": ["explain", "guide"]},
-        "title": {"type": "string"},
-        "steps": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 6,
-            "items": {
-                "type": "object",
-                "properties": {
-                    "say": {"type": "string"},
-                    "highlight": _BOX_1000,
-                    "target": _BOX_1000,
-                    "draw": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "kind": {"type": "string", "enum": list(SHAPE_KINDS)},
-                                "x": {"type": "number"},
-                                "y": {"type": "number"},
-                                "w": {"type": "number"},
-                                "h": {"type": "number"},
-                                "to_x": {"type": "number"},
-                                "to_y": {"type": "number"},
-                                "text": {"type": "string"},
-                                "color": {"type": "string", "enum": list(COLOURS)},
-                                "fill": {"type": "boolean"},
-                            },
-                            "required": ["kind"],
-                        },
-                    },
-                },
-                "required": ["say"],
-            },
+_TEXT = {"type": "string"}
+
+
+def _steps(properties: dict[str, Any], least: int = 1) -> dict[str, Any]:
+    return {
+        "type": "array",
+        "minItems": least,
+        "maxItems": 5,
+        "items": {
+            "type": "object",
+            "properties": {"say": _TEXT, **properties},
+            "required": ["say", *properties],
         },
-    },
-    "required": ["mode", "steps"],
+    }
+
+
+def _lesson(
+    layouts: list[str], needs: dict[str, Any], item_needs: dict[str, Any], steps: int, items_each: int
+) -> dict[str, Any]:
+    """An explanation with one kind of drawing, and everything that kind cannot do without:
+    at least this many steps and items in each, or a small model leaves the board almost empty."""
+    item = {
+        "type": "object",
+        "properties": {"text": _TEXT, **item_needs, "note": _TEXT, "icon": _TEXT},
+        "required": ["text", *item_needs],
+    }
+    items = {
+        "type": "array",
+        "minItems": items_each,
+        "maxItems": 8 if "value" in item_needs else 4,
+        "items": item,
+    }
+    return {
+        "type": "object",
+        "properties": {
+            "mode": {"type": "string", "enum": ["explain"]},
+            "title": _TEXT,
+            "layout": {"type": "string", "enum": layouts},
+            **needs,
+            "picture": _BOX_1000,
+            "steps": _steps({"items": items}, steps),
+        },
+        "required": ["mode", "title", "layout", *needs, "steps"],
+    }
+
+
+# The model never gives positions on the whiteboard: it names a kind of drawing and its items,
+# and `layout` places them.
+RAW_ANSWER_SCHEMA: dict[str, Any] = {
+    "anyOf": [
+        _lesson(["steps", "cycle"], {}, {}, 3, 1),
+        _lesson(["idea"], {"topic": _TEXT}, {}, 2, 2),
+        _lesson(["formula"], {"formula": _TEXT}, {}, 2, 1),
+        _lesson(
+            ["comparison"],
+            {"sides": {"type": "array", "items": _TEXT, "minItems": 2, "maxItems": 2}},
+            {"side": {"type": "string", "enum": ["left", "right"]}},
+            2,
+            2,
+        ),
+        _lesson(["chart"], {"chart": {"type": "string", "enum": ["bar", "line"]}}, {"value": {"type": "number"}}, 1, 3),
+        {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["guide"]},
+                "steps": _steps({"target": _BOX_1000}),
+            },
+            "required": ["mode", "steps"],
+        },
+    ]
 }
 
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL)
@@ -202,8 +218,48 @@ def _box_or_none(value: Any) -> Box | None:
     return None
 
 
-def parse_answer(text: str) -> Answer:
-    """Turn raw model output (0-1000 boxes) into a validated Answer (fraction boxes)."""
+def _short(value: Any, limit: int) -> str:
+    return str(value or "").strip()[:limit]
+
+
+def _plan(data: dict[str, Any], raw_steps: list[dict[str, Any]]) -> Plan:
+    """Read the kind of drawing and its items, forgiving what small models leave out or repeat."""
+    items: list[Item] = []
+    seen: set[tuple[str, str, int]] = set()
+    for n, raw in enumerate(raw_steps):
+        for entry in raw.get("items") or []:
+            if not isinstance(entry, dict):
+                continue
+            item = Item(text=plain_maths(_short(entry.get("text"), 60)), note=_short(entry.get("note"), 120), step=n)
+            item.side = 1 if entry.get("side") == "right" else 0
+            icon = _short(entry.get("icon"), 8)
+            item.icon = icon if icon and not any(c.isalnum() for c in icon) else ""
+            value = entry.get("value")
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                item.value = float(value)
+            key = (item.text.lower(), item.note.lower(), item.side)
+            if item.text and key not in seen:
+                seen.add(key)
+                items.append(item)
+    sides = data.get("sides")
+    left, right = sides if isinstance(sides, list) and len(sides) == 2 else ("", "")
+    title = _short(data.get("title"), 60)
+    return Plan(
+        layout=str(data.get("layout") or "steps"),
+        items=items,
+        formula=plain_maths(_short(data.get("formula"), 160))[:60],
+        topic=_short(data.get("topic"), 40) or title,
+        sides=(_short(left, 30), _short(right, 30)),
+        chart="line" if data.get("chart") == "line" else "bar",
+    )
+
+
+def parse_answer(text: str, screenshot: bytes | None = None, focus: Box | None = None) -> Answer:
+    """Turn raw model output (0-1000 boxes) into a validated Answer (fraction boxes).
+
+    With the screenshot, the lesson can show a piece of it: what the user circled (`focus`),
+    or else the part the model picked.
+    """
     data = _extract_json(text)
     mode = str(data.get("mode", "")).strip().lower()
     if mode not in MODES:
@@ -236,15 +292,24 @@ def parse_answer(text: str) -> Answer:
     steps = [s for s in steps if s.say or s.box or s.draw]
     if not steps:
         raise AnswerParseError("no usable steps")
-    drop_repeats(steps)
-    fit_drawing(steps)
+    if any(isinstance(raw, dict) and raw.get("items") for raw in raw_steps):
+        kept = [raw for raw in raw_steps if isinstance(raw, dict)]
+        plan = _plan(data, kept)
+        region = focus or _box_or_none(data.get("picture"))
+        crop = crop_picture(screenshot, region) if screenshot and region else None
+        if crop:
+            plan.picture, plan.picture_ratio = crop
+        for step, shapes in zip(steps, compose(plan, len(steps)), strict=False):
+            step.draw = shapes
+    else:  # a model that placed its own shapes
+        drop_repeats(steps)
+        fit_drawing(steps)
     title = str(data.get("title") or "").strip()[:60]
     return Answer(mode=mode, steps=steps, title=title)  # type: ignore[arg-type]
 
 
 BOARD_MARGIN = 4.0
-TITLE_BAND = 13.0
-TEXT_HEIGHT = 7.0  # how tall a line of words, an icon or a step dot is on the board  # the top strip of the sheet is kept for the lesson's title
+TEXT_HEIGHT = 7.0  # how tall a line of words, an icon or a step dot is on the board
 
 
 def drop_repeats(steps: list[Step]) -> None:

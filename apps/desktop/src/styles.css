@@ -2,6 +2,9 @@
 
 :root {
   --surface: #16171a;
+  --glass: rgba(22, 23, 26, 0.66);
+  --glass-chip: rgba(22, 23, 26, 0.5);
+  --glass-edge: rgba(255, 255, 255, 0.22);
   --text: #f5f5f6;
   --muted: #a7aab2;
   --border: rgba(255, 255, 255, 0.08);
@@ -22,6 +25,9 @@
 @media (prefers-color-scheme: light) {
   :root {
     --surface: #ffffff;
+    --glass: rgba(255, 255, 255, 0.68);
+    --glass-chip: rgba(255, 255, 255, 0.6);
+    --glass-edge: rgba(22, 23, 26, 0.2);
     --text: #16171a;
     --muted: #4a4e57;
     --border: #e3e5e9;
@@ -62,6 +68,13 @@ button { font: inherit; color: inherit; }
   font-size: 14px; font-weight: 500; white-space: nowrap;
 }
 .pill .label { line-height: 1; }
+/* See-through, so the bar does not hide what is behind it. Everything on it takes the full text
+   colour to stay readable on any background, and it turns solid while the mouse is on it. */
+.card.pill { background: var(--glass); border-color: var(--glass-edge); text-shadow: 0 0 3px var(--surface), 0 0 6px var(--surface); transition: background 160ms; }
+.card.pill:hover, .card.pill:focus-within { background: var(--surface); }
+.pill .grip { opacity: 1; }
+.pill .grip, .pill .icon-btn, .pill .text-link, .pill .said, .pill .esc-chip { color: var(--text); }
+.pill .keycap, .pill .esc-chip { background: var(--glass-chip); border-color: var(--glass-edge); }
 
 .grip {
   width: 18px; height: 24px; border: none; background: none; padding: 0;
@@ -276,22 +289,29 @@ html[data-window="tile"] #root { padding: 8px; }
   animation: wb-in 260ms ease-out;
 }
 .overlay .whiteboard svg { position: static; inset: auto; display: block; width: 100%; height: auto; aspect-ratio: 140 / 100; }
-.wb-title { font: 400 44px "Patrick Hand", "Segoe Print", cursive; fill: #1F2126; }
+.wb-title { font-family: "Patrick Hand", "Segoe Print", cursive; fill: #1F2126; }
 .wb-text { font: 400 25px "Patrick Hand", "Segoe Print", cursive; }
 .wb-text.small { font-size: 21px; }
 .wb-text.step { font-size: 22px; font-weight: 700; }
 .wb-text.formula { font-size: 27px; }
-.wb-icon { font-size: 40px; font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif; }
+.wb-icon { font-size: 34px; font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif; }
 .wb-stroke { stroke-linecap: round; stroke-linejoin: round; }
 
-/* The piece being drawn: strokes trace themselves, fills wash in, words are written left to right. */
-.wb-piece.drawing .wb-stroke { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wb-draw 750ms ease-in-out var(--d, 0ms) forwards; }
-.wb-piece.drawing .wb-fill { opacity: 0; animation: wb-fade 500ms ease-out calc(var(--d, 0ms) + 450ms) forwards; }
-.wb-piece.drawing text { clip-path: inset(0 100% 0 0); animation: wb-write 650ms ease-out calc(var(--d, 0ms) + 350ms) forwards; }
+/* The piece being drawn: strokes trace themselves, fills wash in, and words are written at the
+   steady pace of a hand, one after the other. */
+.wb-piece.drawing .wb-stroke { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wb-draw var(--t, 400ms) linear var(--d, 0ms) forwards; }
+.wb-piece.drawing .wb-fill { opacity: 0; animation: wb-fade 400ms ease-out calc(var(--d, 0ms) + 300ms) forwards; }
+.wb-piece.drawing text { clip-path: inset(0 100% 0 0); animation: wb-write var(--t, 400ms) linear var(--d, 0ms) forwards; }
 .wb-pen {
   position: absolute; width: 22px; height: 22px; margin: -18px 0 0 -2px; pointer-events: none;
-  transition: left 420ms ease-in-out, top 420ms ease-in-out; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
 }
+.wb-piece.drawing .wb-picture { opacity: 0; animation: wb-fade 450ms ease-out var(--d, 0ms) forwards; }
+/* A bar of a chart rises from the axis. */
+.wb-piece.drawing.grow .wb-fill { opacity: 1; transform-box: fill-box; transform-origin: bottom; transform: scaleY(0); animation: wb-grow var(--t, 500ms) ease-out var(--d, 0ms) forwards; }
+@keyframes wb-grow { to { transform: scaleY(1); } }
+/* Dots running along an arrow, once it is drawn. */
+.wb-flow { opacity: 0; animation: wb-fade 300ms ease-out var(--d, 0ms) forwards; }
 @keyframes wb-draw { to { stroke-dashoffset: 0; } }
 @keyframes wb-fade { to { opacity: 1; } }
 @keyframes wb-write { to { clip-path: inset(0 0 0 0); } }
@@ -299,7 +319,10 @@ html[data-window="tile"] #root { padding: 8px; }
 
 @media (prefers-reduced-motion: reduce) {
   .wb-piece.drawing .wb-stroke, .wb-piece.drawing .wb-fill, .wb-piece.drawing text { animation: none; stroke-dashoffset: 0; opacity: 1; clip-path: none; }
+  .wb-piece.drawing .wb-picture { animation: none; opacity: 1; }
+  .wb-piece.drawing.grow .wb-fill { animation: none; transform: none; }
   .whiteboard { animation: none; }
+  .wb-flow { display: none; }
   .wb-pen { display: none; }
 }
 

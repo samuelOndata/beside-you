@@ -6,7 +6,7 @@ A case passes "pointing" when:
 - guide:      the FIRST target (the next thing to click) lands on the right element;
 - explain:    ANY highlight lands on the right element;
 - whiteboard: nothing on screen to point at, so it passes when the model answers with a
-              drawing (mode whiteboard and at least one shape).
+              drawing (an explanation with at least one shape).
 
 "Lands on" means the centre of the predicted box is inside the expected box (with a small
 margin of 1.5% of the screen), or the two boxes overlap with IoU >= 0.5.
@@ -39,7 +39,7 @@ def score_case(answer: Answer | None, expected_mode: str, expected_box: Box | No
     mode_ok = answer.mode == expected_mode
 
     if expected_box is None:  # whiteboard case
-        drew = answer.mode == "whiteboard" and any(step.draw for step in answer.steps)
+        drew = answer.mode != "guide" and any(step.draw for step in answer.steps)
         return CaseScore(mode_ok, drew, None)
 
     if expected_mode == "guide":

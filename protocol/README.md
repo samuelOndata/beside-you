@@ -2,7 +2,7 @@
 
 The contract between the desktop app and the backend. One WebSocket at `ws://127.0.0.1:8765/ws`, JSON messages, each with a `type` field.
 
-The source of truth is [`messages.schema.json`](messages.schema.json) (version 0.5.0). The backend tests check every message they see against it. TypeScript types live in `apps/desktop/src/lib/protocol.ts`.
+The source of truth is [`messages.schema.json`](messages.schema.json) (version 0.6.0). The backend tests check every message they see against it. TypeScript types live in `apps/desktop/src/lib/protocol.ts`.
 
 All boxes are fractions (0 to 1) of the screenshot: `{x, y, w, h}`.
 
@@ -20,7 +20,7 @@ All boxes are fractions (0 to 1) of the screenshot: `{x, y, w, h}`.
 |---|---|
 | `heard` | `id`, `text` (the spoken question as understood, empty if nothing was said), `language` |
 | `state` | `id`, `state`: `thinking` |
-| `answer` | `id`, `mode` (`explain`, `whiteboard` or `guide`), `steps`: each has `say` plus `highlight`, `target` (boxes) or `draw` (shapes on a 140 x 100 board: box, circle, arrow, line, label, formula, icon, step, each with an optional `color` and `fill`); explanations also carry a `title` |
+| `answer` | `id`, `mode` (`explain`, `whiteboard` or `guide`), `steps`: each has `say` plus `highlight`, `target` (boxes) or `draw` (shapes on a 140 x 100 board: box, circle, arrow, line, label, formula, icon, step, picture, each with an optional `color`, `fill`, `small`, `center` and `motion`; a picture carries its `image`); explanations also carry a `title` |
 | `cancelled` | `id` |
 | `error` | `id`, `message` in plain words |
 | `pong` | — |
