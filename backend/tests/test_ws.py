@@ -150,10 +150,12 @@ def test_no_loop_leaves_screenshot_clean() -> None:
 class FakeTranscriber:
     def __init__(self, text: str) -> None:
         self.text = text
+        self.languages: list[str | None] = []
 
-    async def transcribe(self, audio_b64: str) -> Heard:
+    async def transcribe(self, audio_b64: str, language: str | None = None) -> Heard:
         decode_wav(audio_b64)  # must be a real WAV
-        return Heard(self.text, "en" if self.text else None)
+        self.languages.append(language)
+        return Heard(self.text, (language or "en") if self.text else None)
 
 
 def wav_b64(seconds: float = 0.5) -> str:

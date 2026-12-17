@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from halo import __version__
 from halo.config import settings
+from halo.language import say, with_answer_language
 from halo.providers.base import VisionRequest
 from halo.reasoning.answer import Answer, AnswerParseError, Box
 from halo.vision.markup import BadImage, prepare_screenshots
@@ -73,6 +74,9 @@ class Ask(BaseModel):
     loop: list[tuple[float, float]] | None = None
     pointer: tuple[float, float] | None = None
     audio: str | None = Field(default=None, max_length=8_000_000)  # base64 WAV, about 60 s max
+    language: str | None = Field(
+        default=None, max_length=10
+    )  # "en" or "fr": listen and answer in it
 
     @model_validator(mode="after")
     def _needs_words(self) -> Ask:
@@ -89,43 +93,66 @@ class UseProvider(BaseModel):
     key: str | None = Field(default=None, max_length=400)
     model: str | None = Field(default=None, max_length=100)
     check: bool = False  # also try the key once, so settings can say whether it works
+    language: str | None = Field(default=None, max_length=10)  # for the message if it fails
 
 
-def cloud_error(exc: httpx.HTTPStatusError, label: str) -> str | None:
+def cloud_error(exc: httpx.HTTPStatusError, label: str, language: str | None = "en") -> str | None:
     code = exc.response.status_code
     if code in (401, 403):
-        return f"{label} didn't accept your API key. Check it in Halo's settings, or switch back to the free local model."
+        return say(
+            "{label} didn't accept your API key. Check it in Halo's settings, or switch back to the free local model.",
+            language,
+            label=label,
+        )
     if code == 402 or code == 429:
-        return f"{label} says the key has no credit left or is being used too fast. Wait a moment, or switch back to the free local model."
+        return say(
+            "{label} says the key has no credit left or is being used too fast. Wait a moment, or switch back to the free local model.",
+            language,
+            label=label,
+        )
     if code == 404:
-        return (
-            f"{label} doesn't know that model. Clear the model name in settings to use the default."
+        return say(
+            "{label} doesn't know that model. Clear the model name in settings to use the default.",
+            language,
+            label=label,
         )
     if code >= 500:
-        return f"{label} is having trouble right now. Try again in a moment."
+        return say(
+            "{label} is having trouble right now. Try again in a moment.", language, label=label
+        )
     return None
 
 
-def friendly_error(exc: BaseException, model: str, label: str | None = None) -> str:
+def friendly_error(
+    exc: BaseException, model: str, label: str | None = None, language: str | None = "en"
+) -> str:
     if label and isinstance(exc, httpx.HTTPStatusError):
-        message = cloud_error(exc, label)
+        message = cloud_error(exc, label, language)
         if message:
             return message
     if label and isinstance(exc, httpx.ConnectError):
-        return f"I can't reach {label}. Are you online?"
+        return say("I can't reach {label}. Are you online?", language, label=label)
     if isinstance(exc, httpx.ConnectError):
-        return "I can't reach Ollama. Is it running? Start the Ollama app and try again."
+        return say(
+            "I can't reach Ollama. Is it running? Start the Ollama app and try again.", language
+        )
     if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 404:
-        return f"The model {model} isn't downloaded yet. In a terminal, run: ollama pull {model}"
+        return say(
+            "The model {model} isn't downloaded yet. In a terminal, run: ollama pull {model}",
+            language,
+            model=model,
+        )
     if isinstance(exc, httpx.TimeoutException):
-        return "The model took too long to answer. Try again, or try a smaller model."
+        return say(
+            "The model took too long to answer. Try again, or try a smaller model.", language
+        )
     if isinstance(exc, AnswerParseError):
-        return "I got muddled reading the screen. Could you ask again?"
+        return say("I got muddled reading the screen. Could you ask again?", language)
     if isinstance(exc, BadImage):
-        return "I couldn't read the screenshot. Please try again."
+        return say("I couldn't read the screenshot. Please try again.", language)
     if isinstance(exc, VoiceUnavailable):
         return str(exc)
-    return f"Something went wrong: {exc}"
+    return say("Something went wrong: {error}", language, error=exc)
 
 
 def answer_payload(ask_id: str, answer: Answer) -> dict[str, Any]:
@@ -148,7 +175,7 @@ async def handle_ask(socket: WebSocket, ask: Ask, provider: AnswerProvider) -> N
     try:
         question = ask.question.strip()
         if ask.audio:
-            heard = await app.state.transcriber.transcribe(ask.audio)
+            heard = await app.state.transcriber.transcribe(ask.audio, ask.language)
             await socket.send_json(
                 {"type": "heard", "id": ask.id, "text": heard.text, "language": heard.language}
             )
@@ -160,7 +187,7 @@ async def handle_ask(socket: WebSocket, ask: Ask, provider: AnswerProvider) -> N
         request = VisionRequest(
             image_png=png,
             clean_png=clean,
-            question=question,
+            question=with_answer_language(question, ask.language),
             circled=bool(ask.loop),
             pointer=ask.pointer,
             focus=Box.around(ask.loop) if ask.loop else None,
@@ -171,7 +198,7 @@ async def handle_ask(socket: WebSocket, ask: Ask, provider: AnswerProvider) -> N
     except Exception as exc:  # noqa: BLE001 - every failure becomes a friendly message
         log.warning("ask %s failed: %r", ask.id, exc)
         model = getattr(provider, "model", settings.ollama_model)
-        message = friendly_error(exc, model, getattr(provider, "label", None))
+        message = friendly_error(exc, model, getattr(provider, "label", None), ask.language)
         await socket.send_json({"type": "error", "id": ask.id, "message": message})
         return
     await socket.send_json(answer_payload(ask.id, answer))
@@ -202,7 +229,9 @@ async def switch_provider(
         except Exception as exc:  # noqa: BLE001 - shown in settings
             log.info("provider check for %s failed: %s", use.name, type(exc).__name__)
             reply["ok"] = False
-            reply["message"] = friendly_error(exc, model or "", getattr(provider, "label", None))
+            reply["message"] = friendly_error(
+                exc, model or "", getattr(provider, "label", None), use.language
+            )
     if not reply["ok"]:
         await close_provider(provider)
         await socket.send_json(reply)

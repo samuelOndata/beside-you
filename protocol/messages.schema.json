@@ -248,6 +248,18 @@
             "null"
           ],
           "description": "base64 16-bit PCM WAV recorded while the talk key was held. Transcribed on this machine and echoed back as `heard`."
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "en",
+            "fr",
+            null
+          ],
+          "description": "The language the user chose: speech is listened for in it, the answer and Halo's messages are written in it."
         }
       }
     },
@@ -450,6 +462,18 @@
         "check": {
           "type": "boolean",
           "description": "Also try the key once with a free call, so settings can say whether it works."
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "en",
+            "fr",
+            null
+          ],
+          "description": "The language the user chose: speech is listened for in it, the answer and Halo's messages are written in it."
         }
       },
       "additionalProperties": false

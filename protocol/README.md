@@ -10,9 +10,9 @@ All boxes are fractions (0 to 1) of the screenshot: `{x, y, w, h}`.
 
 | `type` | Payload |
 |---|---|
-| `ask` | `id`, `question`, `image` (base64 PNG), `loop` (optional: the user's circle as `[x, y]` points), `pointer` (optional: the mouse pointer `[x, y]`), `audio` (optional: base64 WAV of a spoken question; `question` may then be empty) |
+| `ask` | `id`, `question`, `image` (base64 PNG), `loop` (optional: the user's circle as `[x, y]` points), `pointer` (optional: the mouse pointer `[x, y]`), `audio` (optional: base64 WAV of a spoken question; `question` may then be empty), `language` (optional, `en` or `fr`: speech is listened for in it, and the answer and any error are written in it) |
 | `cancel` | `id`: stop that question (Esc) |
-| `provider` | `name` (`ollama`, `claude`, `openai` or `gemini`), `key` (the user's API key, from the OS keychain; kept in memory only), `model` (optional), `check` (optional: try the key once). Sent when the connection opens and when the user changes it |
+| `provider` | `name` (`ollama`, `claude`, `openai` or `gemini`), `key` (the user's API key, from the OS keychain; kept in memory only), `model` (optional), `check` (optional: try the key once), `language` (optional, for the message if it fails). Sent when the connection opens and when the user changes it |
 | `ping` | — |
 
 ## Backend → desktop
