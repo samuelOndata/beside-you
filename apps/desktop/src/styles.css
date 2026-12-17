@@ -279,7 +279,11 @@ html[data-window="tile"] #root { padding: 8px; }
 .notch-root[data-corner^="middle"] .pill-actions { flex-direction: column; align-items: center; margin: 0; }
 .notch-root[data-corner^="middle"] .pill-actions .text-link { writing-mode: vertical-rl; }
 @media (prefers-reduced-motion: reduce) { .speaking-dot { animation: none; } }
-.overlay svg.loop-faded path { opacity: 0.35; transition: opacity 400ms; }
+.overlay svg.loop-faded path, .overlay svg.loop-faded ellipse { opacity: 0.35; transition: opacity 400ms; }
+/* The scribble settles into a clean oval when the mouse is let go. */
+.loop-ring { transform-box: fill-box; transform-origin: center; animation: ring-in 220ms ease-out; }
+@keyframes ring-in { from { opacity: 0.4; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .loop-ring { animation: none; } }
 
 /* ---------- Whiteboard: hand-drawn sketch on grid paper ---------- */
 

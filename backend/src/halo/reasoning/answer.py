@@ -131,7 +131,11 @@ def _steps(properties: dict[str, Any], least: int = 1) -> dict[str, Any]:
 
 
 def _lesson(
-    layouts: list[str], needs: dict[str, Any], item_needs: dict[str, Any], steps: int, items_each: int
+    layouts: list[str],
+    needs: dict[str, Any],
+    item_needs: dict[str, Any],
+    steps: int,
+    items_each: int,
 ) -> dict[str, Any]:
     """An explanation with one kind of drawing, and everything that kind cannot do without:
     at least this many steps and items in each, or a small model leaves the board almost empty."""
@@ -164,7 +168,7 @@ def _lesson(
 # and `layout` places them.
 RAW_ANSWER_SCHEMA: dict[str, Any] = {
     "anyOf": [
-        _lesson(["steps", "cycle"], {}, {}, 3, 1),
+        _lesson(["steps", "fix", "timeline", "cycle"], {}, {}, 3, 1),
         _lesson(["idea"], {"topic": _TEXT}, {}, 2, 2),
         _lesson(["formula"], {"formula": _TEXT}, {}, 2, 1),
         _lesson(
@@ -174,7 +178,13 @@ RAW_ANSWER_SCHEMA: dict[str, Any] = {
             2,
             2,
         ),
-        _lesson(["chart"], {"chart": {"type": "string", "enum": ["bar", "line"]}}, {"value": {"type": "number"}}, 1, 3),
+        _lesson(
+            ["chart"],
+            {"chart": {"type": "string", "enum": ["bar", "line"]}},
+            {"value": {"type": "number"}},
+            1,
+            3,
+        ),
         {
             "type": "object",
             "properties": {
@@ -212,7 +222,11 @@ def _box_or_none(value: Any) -> Box | None:
         return None
     if isinstance(value, dict) and "bbox_2d" in value:  # Qwen's native grounding shape
         value = value["bbox_2d"]
-    if isinstance(value, list) and len(value) == 4 and all(isinstance(v, (int, float)) for v in value):
+    if (
+        isinstance(value, list)
+        and len(value) == 4
+        and all(isinstance(v, (int, float)) for v in value)
+    ):
         box = Box.from_corners_1000(value)
         return box if box.w > 0 and box.h > 0 else None
     return None
@@ -230,7 +244,11 @@ def _plan(data: dict[str, Any], raw_steps: list[dict[str, Any]]) -> Plan:
         for entry in raw.get("items") or []:
             if not isinstance(entry, dict):
                 continue
-            item = Item(text=plain_maths(_short(entry.get("text"), 60)), note=_short(entry.get("note"), 120), step=n)
+            item = Item(
+                text=plain_maths(_short(entry.get("text"), 60)),
+                note=_short(entry.get("note"), 120),
+                step=n,
+            )
             item.side = 1 if entry.get("side") == "right" else 0
             icon = _short(entry.get("icon"), 8)
             item.icon = icon if icon and not any(c.isalnum() for c in icon) else ""
@@ -296,7 +314,11 @@ def parse_answer(text: str, screenshot: bytes | None = None, focus: Box | None =
         kept = [raw for raw in raw_steps if isinstance(raw, dict)]
         plan = _plan(data, kept)
         region = focus or _box_or_none(data.get("picture"))
-        crop = crop_picture(screenshot, region) if screenshot and region else None
+        crop = (
+            crop_picture(screenshot, region, ring=focus is not None)
+            if screenshot and region
+            else None
+        )
         if crop:
             plan.picture, plan.picture_ratio = crop
         for step, shapes in zip(steps, compose(plan, len(steps)), strict=False):
@@ -333,8 +355,11 @@ def drop_repeats(steps: list[Step]) -> None:
     for frame in shapes:
         if frame.kind == "box" and frame.fill:
             inside = [
-                s for s in shapes
-                if s is not frame and frame.x <= s.x <= frame.x + frame.w and frame.y <= s.y <= frame.y + frame.h
+                s
+                for s in shapes
+                if s is not frame
+                and frame.x <= s.x <= frame.x + frame.w
+                and frame.y <= s.y <= frame.y + frame.h
             ]
             if len(inside) >= 2:
                 frame.fill = False
@@ -353,7 +378,10 @@ def fit_drawing(steps: list[Step]) -> None:
     for s in shapes:
         xs += [s.x, s.x + s.w]
         # Words, icons and step dots take room below their top-left point.
-        ys += [s.y, s.y + max(s.h, TEXT_HEIGHT if s.kind in ("label", "formula", "icon", "step") else 0)]
+        ys += [
+            s.y,
+            s.y + max(s.h, TEXT_HEIGHT if s.kind in ("label", "formula", "icon", "step") else 0),
+        ]
         if s.to_x is not None:
             xs.append(s.to_x)
         if s.to_y is not None:

@@ -25,11 +25,24 @@ def screenshot() -> bytes:
 
 def lesson(layout: str, count: int, text: str, note: str, **extra: object) -> str:
     items = [
-        {"text": f"{text} {i}", "note": note, "icon": "🌱", "side": "left" if i % 2 else "right", "value": i * 7 - 5}
+        {
+            "text": f"{text} {i}",
+            "note": note,
+            "icon": "🌱",
+            "side": "left" if i % 2 else "right",
+            "value": i * 7 - 5,
+        }
         for i in range(count)
     ]
     steps = [{"say": "a", "items": items[: count // 2]}, {"say": "b", "items": items[count // 2 :]}]
-    data = {"mode": "explain", "title": "T", "layout": layout, "topic": text, "formula": "E = m × c²", "sides": ["One", "Two"]}
+    data = {
+        "mode": "explain",
+        "title": "T",
+        "layout": layout,
+        "topic": text,
+        "formula": "E = m × c²",
+        "sides": ["One", "Two"],
+    }
     return json.dumps({**data, "steps": steps, **extra})
 
 
@@ -42,7 +55,8 @@ def extent(s: Shape) -> tuple[float, float, float, float]:
     lines = s.text.split("\n")
     w = max(map(len, lines)) * (SMALL_CHAR if s.small else CHAR)
     h = len(lines) * (SMALL_LINE if s.small else LINE)
-    return (s.x - w / 2, s.y, s.x + w / 2, s.y + h)
+    left = s.x - w / 2 if s.center else s.x
+    return (left, s.y, left + w, s.y + h)
 
 
 def overlap(a: tuple[float, ...], b: tuple[float, ...]) -> bool:
@@ -53,7 +67,9 @@ def overlap(a: tuple[float, ...], b: tuple[float, ...]) -> bool:
 @pytest.mark.parametrize(("text", "note"), [("Sun", ""), (LONG, NOTE)])
 @pytest.mark.parametrize("count", [1, 2, 3, 4, 5, 6, 8])
 @pytest.mark.parametrize("layout", LAYOUTS)
-def test_nothing_overlaps_or_leaves_the_board(layout: str, count: int, text: str, note: str, picture: bool) -> None:
+def test_nothing_overlaps_or_leaves_the_board(
+    layout: str, count: int, text: str, note: str, picture: bool
+) -> None:
     extra = {"picture": [100, 100, 300, 200]} if picture else {}
     answer = parse_answer(lesson(layout, count, text, note, **extra), screenshot())
     shapes = [s for step in answer.steps for s in step.draw]
@@ -70,7 +86,10 @@ def test_nothing_overlaps_or_leaves_the_board(layout: str, count: int, text: str
     for box in boxes:
         for s in words:
             inside = box.x - 0.05 <= extent(s)[0] and extent(s)[2] <= box.x + box.w + 0.05
-            assert not overlap(extent(box), extent(s)) or inside, (s.text, "crosses the edge of a box")
+            assert not overlap(extent(box), extent(s)) or inside, (
+                s.text,
+                "crosses the edge of a box",
+            )
 
 
 def test_a_layout_that_cannot_be_filled_falls_back() -> None:
@@ -85,7 +104,9 @@ def test_each_item_is_drawn_while_its_step_is_spoken() -> None:
 
 
 def test_the_circled_part_is_shown_on_the_board() -> None:
-    answer = parse_answer(lesson("idea", 3, "Part", ""), screenshot(), focus=Box(x=0.5, y=0.5, w=0.1, h=0.05))
+    answer = parse_answer(
+        lesson("idea", 3, "Part", ""), screenshot(), focus=Box(x=0.5, y=0.5, w=0.1, h=0.05)
+    )
     pictures = [s for s in answer.steps[0].draw if s.kind == "picture"]
     assert len(pictures) == 1 and (pictures[0].image or "").startswith("data:image/jpeg;base64,")
 
@@ -102,7 +123,12 @@ def test_wrap_marks_what_it_leaves_out() -> None:
 
 def test_a_chart_of_the_same_number_is_not_a_chart() -> None:
     items = [{"text": t, "value": 11} for t in ("Na", "Sodium", "Metal")]
-    data = {"mode": "explain", "title": "T", "layout": "chart", "steps": [{"say": "a", "items": items}]}
+    data = {
+        "mode": "explain",
+        "title": "T",
+        "layout": "chart",
+        "steps": [{"say": "a", "items": items}],
+    }
     kinds = [s.kind for s in parse_answer(json.dumps(data)).steps[0].draw]
     assert kinds.count("arrow") == 2
 

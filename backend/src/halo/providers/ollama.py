@@ -79,7 +79,9 @@ class OllamaVision:
         return str(body.get("message", {}).get("content", ""))
 
     async def answer(self, request: VisionRequest) -> Answer:
-        return parse_answer(await self.complete(request), request.image_png, request.focus)
+        return parse_answer(
+            await self.complete(request), request.clean_png or request.image_png, request.focus
+        )
 
     async def aclose(self) -> None:
         await self._client.aclose()

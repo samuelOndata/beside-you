@@ -25,7 +25,7 @@ from halo import __version__
 from halo.config import settings
 from halo.providers.base import VisionRequest
 from halo.reasoning.answer import Answer, AnswerParseError, Box
-from halo.vision.markup import BadImage, prepare_screenshot
+from halo.vision.markup import BadImage, prepare_screenshots
 from halo.voice.stt import VoiceUnavailable, transcriber
 
 log = logging.getLogger("halo")
@@ -115,9 +115,10 @@ async def handle_ask(socket: WebSocket, ask: Ask, provider: AnswerProvider) -> N
                 return  # nothing was said: the app asks the user to type instead
             question = spoken_question(question, heard.text)
         await socket.send_json({"type": "state", "id": ask.id, "state": "thinking"})
-        png = await asyncio.to_thread(prepare_screenshot, ask.image, ask.loop)
+        png, clean = await asyncio.to_thread(prepare_screenshots, ask.image, ask.loop)
         request = VisionRequest(
             image_png=png,
+            clean_png=clean,
             question=question,
             circled=bool(ask.loop),
             pointer=ask.pointer,
@@ -129,7 +130,9 @@ async def handle_ask(socket: WebSocket, ask: Ask, provider: AnswerProvider) -> N
     except Exception as exc:  # noqa: BLE001 - every failure becomes a friendly message
         log.warning("ask %s failed: %r", ask.id, exc)
         model = getattr(provider, "model", settings.ollama_model)
-        await socket.send_json({"type": "error", "id": ask.id, "message": friendly_error(exc, model)})
+        await socket.send_json(
+            {"type": "error", "id": ask.id, "message": friendly_error(exc, model)}
+        )
         return
     await socket.send_json(answer_payload(ask.id, answer))
 
@@ -164,7 +167,11 @@ async def ws(socket: WebSocket) -> None:
                     ask = Ask.model_validate(message)
                 except ValidationError as exc:
                     await socket.send_json(
-                        {"type": "error", "id": message.get("id", ""), "message": f"Bad question: {exc.errors()[0]['msg']}"}
+                        {
+                            "type": "error",
+                            "id": message.get("id", ""),
+                            "message": f"Bad question: {exc.errors()[0]['msg']}",
+                        }
                     )
                     continue
                 current = asyncio.create_task(handle_ask(socket, ask, provider))
@@ -174,7 +181,9 @@ async def ws(socket: WebSocket) -> None:
             elif kind == "ping":
                 await socket.send_json({"type": "pong"})
             else:
-                await socket.send_json({"type": "error", "id": "", "message": f"Unknown message type {kind!r}"})
+                await socket.send_json(
+                    {"type": "error", "id": "", "message": f"Unknown message type {kind!r}"}
+                )
     except WebSocketDisconnect:
         pass
     finally:

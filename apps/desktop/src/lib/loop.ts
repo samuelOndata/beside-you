@@ -35,10 +35,29 @@ export function toFractions(points: Point[], width: number, height: number): Poi
   ]);
 }
 
-/** SVG path for drawing the loop as it is dragged. */
+/** SVG path for the loop as it is dragged: a smooth line through the middle of each step, so
+ * the shaking of a hand on a mouse does not show. */
 export function svgPath(points: Point[]): string {
   if (points.length === 0) return "";
-  return points.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const f = (v: number) => v.toFixed(1);
+  if (points.length < 3) return points.map(([x, y], i) => `${i ? "L" : "M"}${f(x)},${f(y)}`).join(" ");
+  let d = `M${f(points[0][0])},${f(points[0][1])}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [x, y] = points[i];
+    const [nx, ny] = points[i + 1];
+    d += ` Q${f(x)},${f(y)} ${f((x + nx) / 2)},${f((y + ny) / 2)}`;
+  }
+  const [lx, ly] = points[points.length - 1];
+  return `${d} L${f(lx)},${f(ly)}`;
+}
+
+/** Once the mouse is let go, the scribble becomes a clean oval around what it enclosed. */
+export function ringAround(points: Point[], room = 8): { cx: number; cy: number; rx: number; ry: number } | null {
+  if (points.length < 3) return null;
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  const [l, t, r, b] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  return { cx: (l + r) / 2, cy: (t + b) / 2, rx: (r - l) / 2 + room, ry: (b - t) / 2 + room };
 }
 
 /** Bounding box of a loop given in fractions: [left, top, right, bottom]. */

@@ -15,6 +15,7 @@ class VisionRequest:
     circled: bool = False  # the user drew a loop on the screenshot
     pointer: tuple[float, float] | None = None  # mouse pointer, fractions of the screenshot
     focus: Box | None = None  # the area inside the loop
+    clean_png: bytes | None = None  # the screenshot without the loop, for the whiteboard
 
 
 class VisionProvider(Protocol):

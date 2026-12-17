@@ -8,7 +8,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Point } from "../lib/protocol";
-import { addPoint, bounds, svgPath, toFractions } from "../lib/loop";
+import { addPoint, bounds, ringAround, svgPath, toFractions } from "../lib/loop";
 import type { OverlayView } from "../notch/Notch";
 import { Whiteboard } from "./Whiteboard";
 
@@ -110,6 +110,7 @@ export function Overlay() {
     void invoke("overlay_interactive", { active: askHere }).catch(() => {});
   }, [askHere]);
 
+  const ring = ringAround(points);
   const W = window.innerWidth;
   const H = window.innerHeight;
   let askPos: { left: number; top: number } | null = null;
@@ -137,14 +138,18 @@ export function Overlay() {
       onMouseUp={() => (drawing.current = false)}
     >
       <svg className={view.phase === "answer" ? "loop-faded" : undefined}>
-        <path
-          d={svgPath(points)}
-          fill="none"
-          stroke={INPUT_RED}
-          strokeWidth={4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        {holding ? (
+          <path
+            d={svgPath(points)}
+            fill="none"
+            stroke={INPUT_RED}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : (
+          ring && <ellipse className="loop-ring" {...ring} fill="none" stroke={INPUT_RED} strokeWidth={2.5} />
+        )}
       </svg>
 
       {view.marks.map((m) => (

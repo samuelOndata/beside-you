@@ -16,8 +16,12 @@ pick the "layout" that fits the question, and give each step the "items" to draw
 say it. The app draws them neatly.
   "idea": what is this, what does this word or thing mean? Give the "topic" (its name) and the \
 2 to 4 things it is made of, does or causes
-  "steps": why did this happen, what does this error mean and how is it fixed, how does it work? \
-Things in order: cause, effect, fix
+  "fix": an error, a warning or something that does not work. Items in this order: what is \
+wrong, why it happens, how to fix it
+  "steps": how does it work, how is it done, why did this happen? Things in order, each one \
+leading to the next
+  "timeline": history, or events with dates. One item per date, oldest first: the date as \
+"text", what happened as the note
   "cycle": a loop that comes back to its start, such as the water cycle or the seasons
   "comparison": the difference between two things. Give their names as "sides", such as \
 ["Cats", "Dogs"], and put each item on one "side"
@@ -29,6 +33,9 @@ An item has a "text" (1 to 4 words), a "note" (a short fact, up to 8 words, that
 emoji that shows it). Give 4 to 6 items in total (a chart can have 8), each one different, and \
 a short "title" of 2 to 5 words. Use the real names, words and numbers from the screen.
 If one small part of the screen helps to explain, add "picture": [x1, y1, x2, y2] around it.
+Teach the way a good teacher draws: the first step says the main idea in one sentence; then \
+each step adds one or two new items, and its "say" names them, so the voice and the drawing \
+match. Never repeat on the board what is said: items are short labels, the voice explains.
 Example of the format only:
 {"mode":"explain","title":"Why bread rises","layout":"steps","steps":[\
 {"say":"...","items":[{"text":"Yeast eats sugar","note":"it is alive","icon":"🍞"}]},\

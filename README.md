@@ -44,7 +44,7 @@ And it never takes over. **Halo is strictly advisory: it never clicks, types or 
 |---|---|
 | **Hold to talk** | Hold Ctrl+Space (Option+Space on macOS, changeable), say your question, let go. Your voice is turned into text on your own computer, and you can always type instead. Esc stops everything at any time. |
 | **Circle to point** | While holding the key, drag a loop around a button, a chart or a paragraph. Halo sees exactly what you mean. |
-| **Whiteboard lessons** | Halo picks the drawing that fits the question (steps, a cycle, a comparison, a chart, a formula or an idea map) and one pen sketches and writes it while the voice talks. What you circled can appear on the board too. Pause, Replay or Simpler at any time. |
+| **Whiteboard lessons** | Halo picks the drawing that fits the question (a numbered path, problem and fix, a timeline, a cycle, a comparison, a chart, a formula or an idea web) and one pen sketches and writes it while the voice talks. What you circled can appear on the board too. Pause, Replay or Simpler at any time. |
 | **Guided steps** | For "how do I…" questions, it rings the next button on your real screen and says what to do, one step at a time. You do the clicking. |
 | **Explain what you select** | Select text in any app and a small tile offers Explain or Ask… right under it. It reads the selection without touching your clipboard, and you can turn it off. Windows only for now. |
 | **A small bar, not a window** | It sits at the top of the screen, or upright on the left or right edge, and says what is happening in a few words. Halo holds on to it: its face changes with each moment and its eyes follow your mouse. |
