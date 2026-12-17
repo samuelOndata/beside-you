@@ -150,7 +150,7 @@ Read more in [docs/architecture.md](docs/architecture.md).
 
 - **Looks only when you ask.** No continuous screen watching. Screenshots stay in memory and are dropped when the answer ends.
 - **Local models.** Your screen and voice never leave your computer. Cloud models stay off until you add your own key; then only your question and the one screenshot go to that provider, and your voice is still turned into text on your computer. Keys live in the OS keychain, never in a file.
-- **Nothing is saved** after an answer ends: no history, no session files.
+- **Nothing is saved** unless you ask: running notes of the answers stay in memory until Halo quits, and are written to a Markdown file only when you press Save.
 - **No telemetry.**
 
 ## Status
@@ -168,6 +168,7 @@ Read more in [docs/architecture.md](docs/architecture.md).
 - [ ] Guide mode that waits for your click, checks the new screen and goes on
 - [x] Bring your own Claude, OpenAI or Gemini key, and a first-run welcome
 - [x] English or French: Halo's words, its answers, listening and its voice
+- [x] Running notes of what each answer taught, to copy or save as Markdown
 - [ ] Installers for Windows and macOS
 
 ## Getting started
