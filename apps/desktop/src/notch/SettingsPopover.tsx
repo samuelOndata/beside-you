@@ -4,6 +4,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Edge } from "../lib/mascot";
 import { keycaps, shortcutFromEvent } from "../lib/hotkey";
+import type { ProviderMessage } from "../lib/protocol";
+import { providerInfo, type ProviderName } from "../lib/providers";
+import { ProviderSettings } from "./ProviderSettings";
 
 export type SettingsView = {
   hotkey: string;
@@ -15,6 +18,11 @@ export type SettingsView = {
   read_aloud: boolean;
   selection_tile: boolean;
   voice_input: boolean;
+  welcome_seen: boolean;
+  /** Who answers: "ollama" (local, free) or a cloud provider with the user's key. */
+  ai_provider: ProviderName;
+  /** A model name per cloud provider, when not the default. */
+  ai_models: Partial<Record<ProviderName, string>>;
 };
 
 type Props = {
@@ -23,13 +31,15 @@ type Props = {
   error: string | null;
   onError: (e: string | null) => void;
   onClose: () => void;
+  applyProvider: (check: boolean) => Promise<ProviderMessage | null>;
 };
 
 /** Ready-made keys to click, for when typing a new combination is awkward. */
 export const SUGGESTED_KEYS = ["Ctrl+Shift+Space", "Ctrl+Alt+Space", "F8", "F9"];
 
-export function SettingsPopover({ settings, onChange, error, onError, onClose }: Props) {
+export function SettingsPopover({ settings, onChange, error, onError, onClose, applyProvider }: Props) {
   const [recording, setRecording] = useState(false);
+  const [showProviders, setShowProviders] = useState(false);
   const [saved, setSaved] = useState(false);
 
   async function setHotkey(hotkey: string) {
@@ -137,6 +147,31 @@ export function SettingsPopover({ settings, onChange, error, onError, onClose }:
       <p className="sub" style={{ margin: 0 }}>
         Your voice is turned into text on this computer. If nothing is said, you can type instead.
       </p>
+
+      <hr className="divider" />
+
+      {showProviders ? (
+        <div>
+          <div className="row">
+            <h2>Answers</h2>
+            <span className="spacer" />
+            <button className="text-link" onClick={() => setShowProviders(false)}>
+              Done
+            </button>
+          </div>
+          <ProviderSettings settings={settings} onChange={onChange} applyProvider={applyProvider} />
+        </div>
+      ) : (
+        <div className="row">
+          <span>
+            Answers from <b>{providerInfo(settings.ai_provider).label.replace("On this", "this")}</b>
+          </span>
+          <span className="spacer" />
+          <button className="text-link" onClick={() => setShowProviders(true)}>
+            Change
+          </button>
+        </div>
+      )}
 
       <hr className="divider" />
 

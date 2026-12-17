@@ -352,3 +352,30 @@ html[data-window="tile"] #root { padding: 8px; }
 /* It comes up to say hello when the mouse is over it. */
 .peek:hover .mascot-body, .peek:focus-visible .mascot-body { transform: translateY(5px) !important; }
 .peek:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+
+/* Who answers: local or the user's own key */
+.providers { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.provider-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.provider-choice {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--keycap-border); background: var(--keycap-bg); color: var(--text);
+  font: inherit; font-size: 13px; cursor: pointer; text-align: left;
+}
+.provider-choice:hover { border-color: var(--accent); }
+.provider-choice.open { border-color: var(--accent); }
+.radio-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--divider); flex: none; }
+.provider-choice.open .radio-dot { border-color: var(--accent); background: radial-gradient(var(--accent) 45%, transparent 50%); }
+.provider-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tag { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.tag.on { color: var(--accent); font-weight: 600; }
+.providers .sub { margin: 0; }
+.helper.small { font-size: 12px; }
+.selectable { user-select: text; color: var(--text); }
+.key-form, .key-saved { display: flex; flex-direction: column; gap: 6px; }
+
+/* First-run welcome */
+.welcome { gap: 14px; }
+.welcome .sub { line-height: 1.45; margin-top: 8px; }
+.welcome-key .keycaps { margin-top: 10px; display: inline-flex; }
+.with-icon { display: flex; gap: 8px; align-items: flex-start; }
+.welcome .actions { align-items: center; }

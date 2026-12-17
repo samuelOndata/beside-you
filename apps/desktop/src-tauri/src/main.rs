@@ -7,6 +7,7 @@
 //! under a circle.
 
 mod capture;
+mod keys;
 mod layout;
 mod selection;
 mod settings;
@@ -63,6 +64,9 @@ struct SettingsView {
     read_aloud: bool,
     selection_tile: bool,
     voice_input: bool,
+    welcome_seen: bool,
+    ai_provider: String,
+    ai_models: std::collections::BTreeMap<String, String>,
 }
 
 impl SettingsView {
@@ -76,6 +80,9 @@ impl SettingsView {
             read_aloud: s.read_aloud,
             selection_tile: s.selection_tile,
             voice_input: s.voice_input,
+            welcome_seen: s.welcome_seen,
+            ai_provider: s.ai_provider.clone(),
+            ai_models: s.ai_models.clone(),
         }
     }
 }
@@ -253,6 +260,7 @@ fn set_preferences(
     read_aloud: Option<bool>,
     selection_tile: Option<bool>,
     voice_input: Option<bool>,
+    welcome_seen: Option<bool>,
 ) -> Result<SettingsView, String> {
     let mut settings = state.settings.lock().unwrap();
     if let Some(v) = tip_seen {
@@ -266,6 +274,9 @@ fn set_preferences(
     }
     if let Some(v) = voice_input {
         settings.voice_input = v;
+    }
+    if let Some(v) = welcome_seen {
+        settings.welcome_seen = v;
     }
     save(&state, &settings)?;
     Ok(SettingsView::of(&settings))
@@ -678,6 +689,10 @@ fn main() {
             tile_choose,
             hide_tile,
             backend_up,
+            keys::api_keys,
+            keys::set_api_key,
+            keys::set_provider,
+            keys::provider_config,
             quit
         ])
         .build(tauri::generate_context!())

@@ -6,7 +6,8 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { BackendClient } from "../lib/backend";
-import type { Box, Point, ServerMessage } from "../lib/protocol";
+import type { Box, Point, ProviderMessage, ServerMessage } from "../lib/protocol";
+import { providerMessage } from "../lib/providers";
 import {
   currentBox,
   currentStep,
@@ -29,6 +30,7 @@ import {
 import { keycaps } from "../lib/hotkey";
 import { AlertIcon, CheckIcon, EyeIcon, GearIcon, GripIcon, LoopIcon, ThinkingDots } from "./icons";
 import { SettingsPopover, type SettingsView } from "./SettingsPopover";
+import { Welcome } from "./Welcome";
 import { Mascot } from "./Mascot";
 import { isTucked, moodFor, type Flash } from "../lib/mascot";
 import { pauseSpeaking, resumeSpeaking, speak, stopSpeaking } from "../lib/speech";
@@ -53,6 +55,9 @@ const DEFAULT_SETTINGS: SettingsView = {
   read_aloud: true,
   selection_tile: true,
   voice_input: true,
+  welcome_seen: true,
+  ai_provider: "ollama",
+  ai_models: {},
 };
 
 export function Notch() {
@@ -91,15 +96,53 @@ export function Notch() {
     return () => unlisten.forEach((p) => void p.then((off) => off()));
   }, []);
 
-  // Backend connection.
+  // Backend connection. On every (re)connect the backend is told who answers, with the key.
+  const providerReply = useRef<((reply: ProviderMessage | null) => void) | null>(null);
   useEffect(() => {
     const c = new BackendClient(
-      (message: ServerMessage) => dispatch({ type: "server", message }),
-      (connected) => dispatch({ type: "connected", connected }),
+      (message: ServerMessage) => {
+        if (message.type === "provider") {
+          providerReply.current?.(message);
+          providerReply.current = null;
+          return;
+        }
+        dispatch({ type: "server", message });
+      },
+      (connected) => {
+        dispatch({ type: "connected", connected });
+        if (connected) void providerMessage().then((m) => c.send(m));
+      },
     );
     client.current = c;
     return () => c.close();
   }, []);
+
+  /** Send the chosen provider to the backend; with `check`, also try its key. Null if offline. */
+  async function applyProvider(check: boolean): Promise<ProviderMessage | null> {
+    const message = await providerMessage(check);
+    providerReply.current?.(null);
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        providerReply.current = null;
+        resolve(null);
+      }, 30_000);
+      providerReply.current = (reply) => {
+        window.clearTimeout(timer);
+        resolve(reply);
+      };
+      if (!client.current?.send(message)) {
+        window.clearTimeout(timer);
+        providerReply.current = null;
+        resolve(null);
+      }
+    });
+  }
+
+  function finishWelcome() {
+    void invoke<SettingsView>("set_preferences", { welcomeSeen: true, tipSeen: true })
+      .then(setSettings)
+      .catch(() => setSettings((s) => ({ ...s, welcome_seen: true, tip_seen: true })));
+  }
 
   // Settings, the talk key, the circle and Esc, from the Rust side and the overlay.
   useEffect(() => {
@@ -384,7 +427,8 @@ export function Notch() {
   }
 
   const busy = isBusy(state.phase);
-  const greeting = state.connected && !settings.tip_seen && !showSettings;
+  const welcome = state.phase === "idle" && !settings.welcome_seen && !showSettings;
+  const greeting = (welcome || (state.connected && !settings.tip_seen)) && !showSettings;
   const mood = moodFor(state, flash, greeting);
   const mascotTarget = mood === "showing" ? lookTarget : mood === "listening" || mood === "idle" ? pointer : null;
   const step = currentStep(state);
@@ -553,13 +597,19 @@ export function Notch() {
       )}
       </div>
 
-      {state.phase === "idle" && !state.connected && (
+      {state.phase === "idle" && !state.connected && !welcome && (
         <div className="card tip">
-          <p>Waiting for the backend to start. Make sure Ollama is running.</p>
+          <p>
+            Waiting for the backend to start.{settings.ai_provider === "ollama" ? " Make sure Ollama is running." : ""}
+          </p>
         </div>
       )}
 
-      {state.phase === "idle" && state.connected && !settings.tip_seen && !showSettings && (
+      {welcome && (
+        <Welcome settings={settings} onChange={setSettings} applyProvider={applyProvider} onDone={finishWelcome} />
+      )}
+
+      {state.phase === "idle" && state.connected && settings.welcome_seen && !settings.tip_seen && !showSettings && (
         <div className="card tip">
           <span className="state-icon red">
             <LoopIcon />
@@ -585,6 +635,7 @@ export function Notch() {
           error={keyError}
           onError={setKeyError}
           onClose={() => setShowSettings(false)}
+          applyProvider={applyProvider}
         />
       )}
     </div>

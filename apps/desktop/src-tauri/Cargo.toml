@@ -17,6 +17,8 @@ xcap = "0.10.1"
 base64 = "0.23.1"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 cpal = "0.18.2"
+# API keys go in the OS keychain: Credential Manager, Keychain, or the Secret Service on Linux.
+keyring = { version = "3.6", features = ["windows-native", "apple-native", "sync-secret-service", "crypto-rust"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [

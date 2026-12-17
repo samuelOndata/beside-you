@@ -2,6 +2,7 @@
 //! JSON in the app's config folder. API keys never go here (they belong in the OS keychain).
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::Path;
 use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
 
@@ -24,6 +25,10 @@ pub fn is_upright(corner: &str) -> bool {
 pub const EDGES: &[&str] = &["left", "right", "top", "bottom"];
 pub const DEFAULT_CORNER: &str = "top-center";
 
+/// Who answers: the free model on this computer, or a cloud one with the user's own key.
+pub const LOCAL_PROVIDER: &str = "ollama";
+pub const CLOUD_PROVIDERS: &[&str] = &["claude", "openai", "gemini"];
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -39,6 +44,12 @@ pub struct Settings {
     pub selection_tile: bool,
     /// Listen while the talk key is held, so questions can be spoken.
     pub voice_input: bool,
+    /// The first-run welcome has been seen (or skipped).
+    pub welcome_seen: bool,
+    /// "ollama" (local, free) or one of CLOUD_PROVIDERS. Its key lives in the OS keychain.
+    pub ai_provider: String,
+    /// A model name per cloud provider, when the user wants one other than the default.
+    pub ai_models: BTreeMap<String, String>,
 }
 
 impl Default for Settings {
@@ -52,8 +63,15 @@ impl Default for Settings {
             read_aloud: true,
             selection_tile: true,
             voice_input: true,
+            welcome_seen: false,
+            ai_provider: LOCAL_PROVIDER.to_string(),
+            ai_models: BTreeMap::new(),
         }
     }
+}
+
+pub fn is_provider(name: &str) -> bool {
+    name == LOCAL_PROVIDER || CLOUD_PROVIDERS.contains(&name)
 }
 
 /// A talk key must be held with a modifier (Ctrl, Alt, Shift, Win/Cmd), or be a function key,
@@ -90,6 +108,10 @@ impl Settings {
         if !EDGES.contains(&settings.tucked.as_str()) {
             settings.tucked = String::new();
         }
+        if !is_provider(&settings.ai_provider) {
+            settings.ai_provider = LOCAL_PROVIDER.to_string();
+        }
+        settings.ai_models.retain(|name, model| CLOUD_PROVIDERS.contains(&name.as_str()) && !model.trim().is_empty());
         settings
     }
 
@@ -117,6 +139,8 @@ mod tests {
         assert_eq!(settings, Settings::default());
         assert_eq!(settings.notch_corner, "top-center");
         assert!(settings.read_aloud && !settings.tip_seen && settings.selection_tile && settings.voice_input);
+        assert!(!settings.welcome_seen);
+        assert_eq!(settings.ai_provider, LOCAL_PROVIDER, "free and local unless the user picks otherwise");
     }
 
     #[test]
@@ -131,6 +155,9 @@ mod tests {
             read_aloud: false,
             selection_tile: false,
             voice_input: false,
+            welcome_seen: true,
+            ai_provider: "gemini".into(),
+            ai_models: BTreeMap::from([("gemini".to_string(), "gemini-pro".to_string())]),
         };
         settings.save(&path).unwrap();
         assert_eq!(Settings::load(&path), settings);
@@ -140,11 +167,13 @@ mod tests {
     fn bad_values_fall_back_to_defaults() {
         let path = temp_file("bad");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, r#"{"hotkey": "Q", "notch_corner": "middle", "tucked": "inside", "tip_seen": true}"#).unwrap();
+        std::fs::write(&path, r#"{"hotkey": "Q", "notch_corner": "middle", "tucked": "inside", "tip_seen": true, "ai_provider": "skynet", "ai_models": {"skynet": "x", "claude": " "}}"#).unwrap();
         let settings = Settings::load(&path);
         assert_eq!(settings.hotkey, DEFAULT_HOTKEY);
         assert_eq!(settings.notch_corner, DEFAULT_CORNER);
         assert_eq!(settings.tucked, "");
+        assert_eq!(settings.ai_provider, LOCAL_PROVIDER);
+        assert!(settings.ai_models.is_empty());
         assert!(settings.tip_seen, "valid fields are kept");
     }
 

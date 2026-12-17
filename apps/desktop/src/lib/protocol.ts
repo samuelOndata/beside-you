@@ -38,7 +38,18 @@ export type AskMessage = {
   audio?: string | null;
 };
 export type CancelMessage = { type: "cancel"; id: string };
-export type ClientMessage = AskMessage | CancelMessage | { type: "ping" };
+/** Who answers from now on; the key comes from the OS keychain and is kept in memory only. */
+export type UseProviderMessage = {
+  type: "provider";
+  name: "ollama" | "claude" | "openai" | "gemini";
+  key?: string | null;
+  model?: string | null;
+  /** Also try the key once, so settings can say whether it works. */
+  check?: boolean;
+};
+export type ClientMessage = AskMessage | CancelMessage | UseProviderMessage | { type: "ping" };
+/** The reply to `provider`. When ok is false the previous provider stays in use. */
+export type ProviderMessage = { type: "provider"; name: string; ok: boolean; model?: string; message?: string };
 
 export type AnswerMessage = { type: "answer"; id: string; mode: Mode; steps: Step[]; title?: string };
 export type HeardMessage = { type: "heard"; id: string; text: string; language?: string | null };
@@ -48,4 +59,5 @@ export type ServerMessage =
   | AnswerMessage
   | { type: "cancelled"; id: string }
   | { type: "error"; id: string; message: string }
+  | ProviderMessage
   | { type: "pong" };
