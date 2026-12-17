@@ -379,3 +379,12 @@ html[data-window="tile"] #root { padding: 8px; }
 .welcome-key .keycaps { margin-top: 10px; display: inline-flex; }
 .with-icon { display: flex; gap: 8px; align-items: flex-start; }
 .welcome .actions { align-items: center; }
+
+/* English / French */
+.segmented { display: inline-flex; border: 1px solid var(--keycap-border); border-radius: 9px; overflow: hidden; flex: none; }
+.segmented button {
+  background: var(--keycap-bg); color: var(--muted); border: none; padding: 5px 10px;
+  font: inherit; font-size: 13px; cursor: pointer;
+}
+.segmented button.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.welcome-language { margin-top: 12px; }

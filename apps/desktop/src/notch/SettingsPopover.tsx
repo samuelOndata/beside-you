@@ -6,7 +6,9 @@ import type { Edge } from "../lib/mascot";
 import { keycaps, shortcutFromEvent } from "../lib/hotkey";
 import type { ProviderMessage } from "../lib/protocol";
 import { providerInfo, type ProviderName } from "../lib/providers";
+import { LanguageChoice } from "./LanguageChoice";
 import { ProviderSettings } from "./ProviderSettings";
+import { t } from "../lib/i18n";
 
 export type SettingsView = {
   hotkey: string;
@@ -23,6 +25,8 @@ export type SettingsView = {
   ai_provider: ProviderName;
   /** A model name per cloud provider, when not the default. */
   ai_models: Partial<Record<ProviderName, string>>;
+  /** "en" or "fr": Halo's words, its answers, listening and its voice. */
+  language: string;
 };
 
 type Props = {
@@ -97,14 +101,14 @@ export function SettingsPopover({ settings, onChange, error, onError, onClose, a
   }
 
   return (
-    <section className="card popover" aria-label="Settings">
+    <section className="card popover" aria-label={t("Settings")}>
       <div>
-        <h2>Talk key</h2>
-        <p className="sub">Hold it, ask, then let go.</p>
+        <h2>{t("Talk key")}</h2>
+        <p className="sub">{t("Hold it, ask, then let go.")}</p>
       </div>
 
       {recording ? (
-        <span className="recording">Press the new keys together… (Esc to cancel)</span>
+        <span className="recording">{t("Press the new keys together… (Esc to cancel)")}</span>
       ) : (
         <span className="keycaps large">
           {keycaps(settings.hotkey).map((k) => (
@@ -117,46 +121,52 @@ export function SettingsPopover({ settings, onChange, error, onError, onClose, a
 
       <div className="actions">
         <button className="primary" onClick={() => setRecording((r) => !r)}>
-          {recording ? "Cancel" : "Change key"}
+          {recording ? t("Cancel") : t("Change key")}
         </button>
         {settings.hotkey !== settings.default_hotkey && (
           <button className="text-link" onClick={() => void setHotkey(settings.default_hotkey)}>
-            Reset
+            {t("Reset")}
           </button>
         )}
       </div>
       {!recording && (
         <div className="suggested">
-          <span className="sub">Or pick one:</span>
+          <span className="sub">{t("Or pick one:")}</span>
           {SUGGESTED_KEYS.filter((k) => k !== settings.hotkey).map((k) => (
-            <button key={k} className="key-choice" onClick={() => void setHotkey(k)} title={`Use ${k}`}>
+            <button key={k} className="key-choice" onClick={() => void setHotkey(k)} title={t("Use {key}", { key: k })}>
               {keycaps(k).join(" + ")}
             </button>
           ))}
         </div>
       )}
-      {saved && !error && <p className="saved-text">Saved. Hold {keycaps(settings.hotkey).join(" + ")} to ask.</p>}
+      {saved && !error && <p className="saved-text">{t("Saved. Hold {keys} to ask.", { keys: keycaps(settings.hotkey).join(" + ") })}</p>}
       {error && <p className="error-text">{error}</p>}
 
       <hr className="divider" />
 
-      <Toggle label="Explain / Ask tile on selected text" on={settings.selection_tile} field="selectionTile" />
+      <Toggle label={t("Explain / Ask tile on selected text")} on={settings.selection_tile} field="selectionTile" />
 
-      <Toggle label="Listen while I hold the key" on={settings.voice_input} field="voiceInput" />
-      <Toggle label="Read answers aloud" on={settings.read_aloud} field="readAloud" />
+      <Toggle label={t("Listen while I hold the key")} on={settings.voice_input} field="voiceInput" />
+      <Toggle label={t("Read answers aloud")} on={settings.read_aloud} field="readAloud" />
       <p className="sub" style={{ margin: 0 }}>
-        Your voice is turned into text on this computer. If nothing is said, you can type instead.
+        {t("Your voice is turned into text on this computer. If nothing is said, you can type instead.")}
       </p>
 
       <hr className="divider" />
 
+      <div className="row">
+        <span>{t("Language")}</span>
+        <span className="spacer" />
+        <LanguageChoice settings={settings} onChange={onChange} />
+      </div>
+
       {showProviders ? (
         <div>
           <div className="row">
-            <h2>Answers</h2>
+            <h2>{t("Answers")}</h2>
             <span className="spacer" />
             <button className="text-link" onClick={() => setShowProviders(false)}>
-              Done
+              {t("Done")}
             </button>
           </div>
           <ProviderSettings settings={settings} onChange={onChange} applyProvider={applyProvider} />
@@ -164,11 +174,12 @@ export function SettingsPopover({ settings, onChange, error, onError, onClose, a
       ) : (
         <div className="row">
           <span>
-            Answers from <b>{providerInfo(settings.ai_provider).label.replace("On this", "this")}</b>
+            {t("Answers from")}{" "}
+            <b>{settings.ai_provider === "ollama" ? t("this computer") : providerInfo(settings.ai_provider).label}</b>
           </span>
           <span className="spacer" />
           <button className="text-link" onClick={() => setShowProviders(true)}>
-            Change
+            {t("Change")}
           </button>
         </div>
       )}
@@ -177,11 +188,11 @@ export function SettingsPopover({ settings, onChange, error, onError, onClose, a
 
       <div className="actions">
         <button className="text-link" onClick={onClose}>
-          Close
+          {t("Close")}
         </button>
         <span className="spacer" style={{ flex: 1 }} />
         <button className="text-link" onClick={() => void invoke("quit")}>
-          Quit Halo
+          {t("Quit Halo")}
         </button>
       </div>
     </section>

@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { t, useLanguage } from "../lib/i18n";
 
 const SHOW_FOR_MS = 6000;
 
 export function Tile() {
+  useLanguage();
   const [shown, setShown] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const hovering = useRef(false);
@@ -50,10 +52,10 @@ export function Tile() {
       }}
     >
       <button className="primary" onClick={() => choose(true)}>
-        Explain
+        {t("Explain")}
       </button>
       <button className="text-link" onClick={() => choose(false)}>
-        Ask…
+        {t("Ask…")}
       </button>
     </div>
   );

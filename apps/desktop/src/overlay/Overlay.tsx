@@ -11,6 +11,7 @@ import type { Point } from "../lib/protocol";
 import { addPoint, bounds, ringAround, svgPath, toFractions } from "../lib/loop";
 import type { OverlayView } from "../notch/Notch";
 import { Whiteboard } from "./Whiteboard";
+import { t, useLanguage } from "../lib/i18n";
 
 /**
  * Where the whiteboard sits: on the side of the screen away from what the user circled
@@ -36,6 +37,7 @@ const INPUT_RED = "#E5484D";
 const NOTCH_WINDOW_PADDING = 10; // transparent room around the notch box, see styles.css
 
 export function Overlay() {
+  useLanguage();
   const [holding, setHolding] = useState(false);
   const [points, setPoints] = useState<Point[]>([]);
   const [view, setView] = useState<OverlayView>({ phase: "idle", loop: null, box: null, marks: [], board: null });
@@ -202,11 +204,11 @@ export function Overlay() {
               autoFocus
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ask about this…"
-              aria-label="Your question about what you circled"
+              placeholder={t("Ask about this…")}
+              aria-label={t("Your question about what you circled")}
             />
             <button className="primary" type="submit" disabled={!question.trim()}>
-              Ask
+              {t("Ask")}
             </button>
           </div>
         </form>

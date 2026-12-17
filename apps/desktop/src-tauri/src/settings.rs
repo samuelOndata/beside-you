@@ -29,6 +29,9 @@ pub const DEFAULT_CORNER: &str = "top-center";
 pub const LOCAL_PROVIDER: &str = "ollama";
 pub const CLOUD_PROVIDERS: &[&str] = &["claude", "openai", "gemini"];
 
+/// The languages Halo speaks: its own words, its answers, listening and its voice.
+pub const LANGUAGES: &[&str] = &["en", "fr"];
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -50,6 +53,8 @@ pub struct Settings {
     pub ai_provider: String,
     /// A model name per cloud provider, when the user wants one other than the default.
     pub ai_models: BTreeMap<String, String>,
+    /// One of LANGUAGES.
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -66,6 +71,7 @@ impl Default for Settings {
             welcome_seen: false,
             ai_provider: LOCAL_PROVIDER.to_string(),
             ai_models: BTreeMap::new(),
+            language: "en".to_string(),
         }
     }
 }
@@ -110,6 +116,9 @@ impl Settings {
         }
         if !is_provider(&settings.ai_provider) {
             settings.ai_provider = LOCAL_PROVIDER.to_string();
+        }
+        if !LANGUAGES.contains(&settings.language.as_str()) {
+            settings.language = "en".to_string();
         }
         settings.ai_models.retain(|name, model| CLOUD_PROVIDERS.contains(&name.as_str()) && !model.trim().is_empty());
         settings
@@ -158,6 +167,7 @@ mod tests {
             welcome_seen: true,
             ai_provider: "gemini".into(),
             ai_models: BTreeMap::from([("gemini".to_string(), "gemini-pro".to_string())]),
+            language: "fr".into(),
         };
         settings.save(&path).unwrap();
         assert_eq!(Settings::load(&path), settings);
@@ -167,12 +177,13 @@ mod tests {
     fn bad_values_fall_back_to_defaults() {
         let path = temp_file("bad");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, r#"{"hotkey": "Q", "notch_corner": "middle", "tucked": "inside", "tip_seen": true, "ai_provider": "skynet", "ai_models": {"skynet": "x", "claude": " "}}"#).unwrap();
+        std::fs::write(&path, r#"{"hotkey": "Q", "notch_corner": "middle", "tucked": "inside", "tip_seen": true, "ai_provider": "skynet", "language": "klingon", "ai_models": {"skynet": "x", "claude": " "}}"#).unwrap();
         let settings = Settings::load(&path);
         assert_eq!(settings.hotkey, DEFAULT_HOTKEY);
         assert_eq!(settings.notch_corner, DEFAULT_CORNER);
         assert_eq!(settings.tucked, "");
         assert_eq!(settings.ai_provider, LOCAL_PROVIDER);
+        assert_eq!(settings.language, "en");
         assert!(settings.ai_models.is_empty());
         assert!(settings.tip_seen, "valid fields are kept");
     }

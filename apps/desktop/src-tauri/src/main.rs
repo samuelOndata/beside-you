@@ -67,6 +67,7 @@ struct SettingsView {
     welcome_seen: bool,
     ai_provider: String,
     ai_models: std::collections::BTreeMap<String, String>,
+    language: String,
 }
 
 impl SettingsView {
@@ -83,6 +84,7 @@ impl SettingsView {
             welcome_seen: s.welcome_seen,
             ai_provider: s.ai_provider.clone(),
             ai_models: s.ai_models.clone(),
+            language: s.language.clone(),
         }
     }
 }
@@ -261,6 +263,7 @@ fn set_preferences(
     selection_tile: Option<bool>,
     voice_input: Option<bool>,
     welcome_seen: Option<bool>,
+    language: Option<String>,
 ) -> Result<SettingsView, String> {
     let mut settings = state.settings.lock().unwrap();
     if let Some(v) = tip_seen {
@@ -277,6 +280,12 @@ fn set_preferences(
     }
     if let Some(v) = welcome_seen {
         settings.welcome_seen = v;
+    }
+    if let Some(v) = language {
+        if !settings::LANGUAGES.contains(&v.as_str()) {
+            return Err(format!("Halo doesn't speak {v} yet"));
+        }
+        settings.language = v;
     }
     save(&state, &settings)?;
     Ok(SettingsView::of(&settings))

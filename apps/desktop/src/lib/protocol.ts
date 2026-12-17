@@ -36,6 +36,8 @@ export type AskMessage = {
   pointer?: Point | null;
   /** base64 WAV of a spoken question; `question` may then be empty. */
   audio?: string | null;
+  /** "en" or "fr": the language to listen for and to answer in. */
+  language?: string | null;
 };
 export type CancelMessage = { type: "cancel"; id: string };
 /** Who answers from now on; the key comes from the OS keychain and is kept in memory only. */

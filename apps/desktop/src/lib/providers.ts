@@ -2,6 +2,7 @@
 // Keys are kept by the Rust side in the OS keychain; here we only know whether one is saved.
 import { invoke } from "@tauri-apps/api/core";
 import type { UseProviderMessage } from "./protocol";
+import { t } from "./i18n";
 
 export type ProviderName = "ollama" | "claude" | "openai" | "gemini";
 
@@ -49,7 +50,7 @@ export type KeyStatus = Partial<Record<ProviderName, boolean>>;
 export function keyWarning(name: ProviderName, key: string): string | null {
   const k = key.trim();
   if (!k) return null;
-  if (/\s/.test(k)) return "Paste just the key, without spaces.";
+  if (/\s/.test(k)) return t("Paste just the key, without spaces.");
   const info = providerInfo(name);
   const mine = info.keyPrefix ?? "";
   const other = PROVIDERS.find(
@@ -59,8 +60,8 @@ export function keyWarning(name: ProviderName, key: string): string | null {
       k.startsWith(p.keyPrefix) &&
       (!k.startsWith(mine) || p.keyPrefix.length > mine.length),
   );
-  if (other) return `This looks like a key for ${other.label}.`;
-  if (mine && !k.startsWith(mine)) return `${info.label} keys usually start with ${mine}`;
+  if (other) return t("This looks like a key for {name}.", { name: other.label });
+  if (mine && !k.startsWith(mine)) return t("{name} keys usually start with {prefix}", { name: info.label, prefix: mine });
   return null;
 }
 

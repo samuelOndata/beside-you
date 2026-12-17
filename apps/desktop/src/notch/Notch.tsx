@@ -34,6 +34,7 @@ import { Welcome } from "./Welcome";
 import { Mascot } from "./Mascot";
 import { isTucked, moodFor, type Flash } from "../lib/mascot";
 import { pauseSpeaking, resumeSpeaking, speak, stopSpeaking } from "../lib/speech";
+import { getLanguage, setLanguage, t } from "../lib/i18n";
 
 type Capture = { image: string; pointer: Point | null };
 
@@ -58,11 +59,13 @@ const DEFAULT_SETTINGS: SettingsView = {
   welcome_seen: true,
   ai_provider: "ollama",
   ai_models: {},
+  language: "en",
 };
 
 export function Notch() {
   const [state, dispatch] = useReducer(reduce, initialState);
   const [settings, setSettings] = useState<SettingsView>(DEFAULT_SETTINGS);
+  setLanguage(settings.language); // before anything below renders its words
   const [showSettings, setShowSettings] = useState(false);
   const [keyError, setKeyError] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
@@ -194,6 +197,7 @@ export function Notch() {
           const id = crypto.randomUUID();
           const sent = client.current?.send({
             type: "ask",
+      language: getLanguage(),
             id,
             question: "",
             image,
@@ -213,7 +217,7 @@ export function Notch() {
   const lesson = isLesson(state);
   useEffect(() => {
     if (state.phase !== "answer" || lesson || !step0 || !settings.read_aloud) return;
-    speak(step0.say, state.language);
+    speak(step0.say, getLanguage());
   }, [state.phase, state.answer?.id, state.step, settings.read_aloud]);
   useEffect(() => {
     if (state.phase !== "answer") stopSpeaking();
@@ -240,7 +244,7 @@ export function Notch() {
     const token = ++playToken.current;
     if (settings.read_aloud) {
       // A short breath between sentences, while the next shapes start drawing.
-      speak(step0.say, state.language, () => {
+      speak(step0.say, getLanguage(), () => {
         if (token === playToken.current) startStepTimer(450, token);
       });
     } else {
@@ -361,6 +365,7 @@ export function Notch() {
     const askId = crypto.randomUUID();
     const sent = client.current?.send({
       type: "ask",
+      language: getLanguage(),
       id: askId,
       question: q,
       image: current.image,
@@ -378,6 +383,7 @@ export function Notch() {
     const askId = crypto.randomUUID();
     const sent = client.current?.send({
       type: "ask",
+      language: getLanguage(),
       id: askId,
       question: simplerQuestion(composeQuestion(current, current.asked)),
       image: current.image,
@@ -439,7 +445,7 @@ export function Notch() {
   if (tucked && settings.tucked) {
     return (
       <div ref={root} className="notch-root tucked" data-edge={settings.tucked}>
-        <button className="peek" title="Bring the bar back" aria-label="Bring the bar back" onClick={untuck}>
+        <button className="peek" title={t("Bring the bar back")} aria-label={t("Bring the bar back")} onClick={untuck}>
           <Mascot mood={mood} target={mascotTarget} origin={origin} edge={settings.tucked} />
         </button>
       </div>
@@ -458,7 +464,7 @@ export function Notch() {
             <>
               <div className="box-head">
                 <span>
-                  Step {state.step + 1} of {state.answer.steps.length}
+                  {t("Step {n} of {total}", { n: state.step + 1, total: state.answer.steps.length })}
                 </span>
                 <span className="progress">
                   {state.answer.steps.map((_, i) => (
@@ -468,7 +474,7 @@ export function Notch() {
                 <span className="spacer" />
                 <EscChip onClick={stop} />
               </div>
-              {state.step === 0 && state.asked && <p className="you-asked">You asked: “{state.asked}”</p>}
+              {state.step === 0 && state.asked && <p className="you-asked">{t("You asked: “{q}”", { q: state.asked })}</p>}
               <p className="main-line">{step.say}</p>
               {helperText(state) && <p className="helper">{helperText(state)}</p>}
               {state.showAll && (
@@ -482,22 +488,22 @@ export function Notch() {
               )}
               <div className="actions">
                 <button className="primary" onClick={next} autoFocus>
-                  {isLastStep(state) ? "Done" : "Next step →"}
+                  {isLastStep(state) ? t("Done") : t("Next step →")}
                 </button>
                 {state.answer.steps.length > 1 && (
                   <button className="text-link" onClick={() => dispatch({ type: "toggleAll" })}>
-                    {state.showAll ? "Hide steps" : "Show all"}
+                    {state.showAll ? t("Hide steps") : t("Show all")}
                   </button>
                 )}
                 <span className="spacer" style={{ flex: 1 }} />
                 {settings.read_aloud && (
-                  <button className="text-link" title="Say it again" onClick={() => speak(step.say, state.language)}>
-                    Repeat
+                  <button className="text-link" title={t("Say it again")} onClick={() => speak(step.say, getLanguage())}>
+                    {t("Repeat")}
                   </button>
                 )}
                 {state.asked && state.image && (
-                  <button className="text-link" title="Explain it more simply" onClick={simpler}>
-                    Simpler
+                  <button className="text-link" title={t("Explain it more simply")} onClick={simpler}>
+                    {t("Simpler")}
                   </button>
                 )}
               </div>
@@ -522,18 +528,18 @@ export function Notch() {
                   ref={input}
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
-                  placeholder={state.selection ? "What would you like to know about it?" : "Ask about your screen…"}
-                  aria-label="Your question"
+                  placeholder={state.selection ? t("What would you like to know about it?") : t("Ask about your screen…")}
+                  aria-label={t("Your question")}
                 />
                 <button className="primary" type="submit" disabled={!question.trim() || !state.connected}>
-                  Ask
+                  {t("Ask")}
                 </button>
               </form>
               {state.notice && <p className="helper notice">{state.notice}</p>}
               {state.selection ? (
                 <p className="helper quote">“{state.selection.length > 160 ? `${state.selection.slice(0, 160)}…` : state.selection}”</p>
               ) : (
-                <p className="helper">I'll use where your pointer was as a hint for "this".</p>
+                <p className="helper">{t("I'll use where your pointer was as a hint for \"this\".")}</p>
               )}
             </>
           )}
@@ -551,7 +557,7 @@ export function Notch() {
               <p className="helper">{state.error}</p>
               <div className="actions">
                 <button className="primary" onClick={stop}>
-                  Close
+                  {t("Close")}
                 </button>
               </div>
             </>
@@ -559,24 +565,24 @@ export function Notch() {
         </section>
       ) : (
         <div className={`card pill${lesson ? " lesson" : ""}`}>
-          <button className="grip" title="Drag to move, or off the screen to tuck away" aria-label="Drag to move" onMouseDown={startDrag}>
+          <button className="grip" title={t("Drag to move, or off the screen to tuck away")} aria-label={t("Drag to move")} onMouseDown={startDrag}>
             <GripIcon />
           </button>
           <PillState state={state} hotkey={settings.hotkey} voice={settings.voice_input} />
           {lesson && (
             <span className="pill-actions">
               {state.finished ? (
-                <button className="text-link" onClick={replay} title="Play the explanation again">
-                  Replay
+                <button className="text-link" onClick={replay} title={t("Play the explanation again")}>
+                  {t("Replay")}
                 </button>
               ) : (
-                <button className="text-link" onClick={togglePause} title={paused ? "Go on" : "Pause"}>
-                  {paused ? "Resume" : "Pause"}
+                <button className="text-link" onClick={togglePause} title={paused ? t("Go on") : t("Pause")}>
+                  {paused ? t("Resume") : t("Pause")}
                 </button>
               )}
               {state.asked && state.image && (
-                <button className="text-link" onClick={simpler} title="Explain it more simply">
-                  Simpler
+                <button className="text-link" onClick={simpler} title={t("Explain it more simply")}>
+                  {t("Simpler")}
                 </button>
               )}
             </span>
@@ -586,8 +592,8 @@ export function Notch() {
           ) : (
             <button
               className="icon-btn"
-              title="Settings"
-              aria-label="Settings"
+              title={t("Settings")}
+              aria-label={t("Settings")}
               onClick={() => setShowSettings((s) => !s)}
             >
               <GearIcon />
@@ -600,7 +606,8 @@ export function Notch() {
       {state.phase === "idle" && !state.connected && !welcome && (
         <div className="card tip">
           <p>
-            Waiting for the backend to start.{settings.ai_provider === "ollama" ? " Make sure Ollama is running." : ""}
+            {t("Waiting for the backend to start.")}
+            {settings.ai_provider === "ollama" ? ` ${t("Make sure Ollama is running.")}` : ""}
           </p>
         </div>
       )}
@@ -614,7 +621,7 @@ export function Notch() {
           <span className="state-icon red">
             <LoopIcon />
           </span>
-          <p>Want to ask about one exact thing? While you hold the keys, draw a quick loop around it.</p>
+          <p>{t("Want to ask about one exact thing? While you hold the keys, draw a quick loop around it.")}</p>
           <button
             className="text-link"
             onClick={() =>
@@ -623,7 +630,7 @@ export function Notch() {
                 .catch(() => setSettings((s) => ({ ...s, tip_seen: true })))
             }
           >
-            Got it
+            {t("Got it")}
           </button>
         </div>
       )}
@@ -644,7 +651,7 @@ export function Notch() {
 
 function EscChip({ onClick }: { onClick: () => void }) {
   return (
-    <button className="esc-chip" title="Stop" onClick={onClick}>
+    <button className="esc-chip" title={t("Stop")} onClick={onClick}>
       Esc
     </button>
   );
@@ -666,7 +673,7 @@ function PillState({ state, hotkey, voice }: { state: NotchState; hotkey: string
       }
       return (
         <>
-          <span className="label">Hold</span>
+          <span className="label">{t("Hold")}</span>
           <span className="keycaps">
             {keycaps(hotkey).map((k) => (
               <kbd key={k} className="keycap">
@@ -720,7 +727,7 @@ function PillState({ state, hotkey, voice }: { state: NotchState; hotkey: string
       if (state.phase === "answer" && state.answer && state.answer.mode !== "guide") {
         // What is being explained, and under it the sentence being said right now.
         const said = state.answer.steps[state.step]?.say ?? "";
-        const title = state.answer.title || "Explaining";
+        const title = state.answer.title || t("Explaining");
         return (
           <>
             <span className="state-icon accent">{state.finished ? <CheckIcon /> : <span className="speaking-dot" />}</span>
