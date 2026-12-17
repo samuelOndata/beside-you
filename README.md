@@ -44,8 +44,8 @@ And it never takes over. **Halo is strictly advisory: it never clicks, types or 
 |---|---|
 | **Hold to talk** | Hold Ctrl+Space (Option+Space on macOS, changeable), say your question, let go. Your voice is turned into text on your own computer, and you can always type instead. Esc stops everything at any time. |
 | **Circle to point** | While holding the key, drag a loop around a button, a chart or a paragraph. Halo sees exactly what you mean. |
-| **Whiteboard lessons** | Halo picks the drawing that fits the question (a numbered path, problem and fix, a timeline, a cycle, a comparison, a chart, a formula or an idea web) and one pen sketches and writes it while the voice talks. What you circled can appear on the board too. Pause, Replay or Simpler at any time. |
-| **Guided steps** | For "how do I…" questions, it rings the next button on your real screen and says what to do, one step at a time. You do the clicking. |
+| **Whiteboard lessons** | Halo picks the drawing that fits the question and the subject: maths worked out line by line with its graph, a web of parts for "what is", problem and fix, a timeline, a cycle, a comparison, a chart or a formula. One pen sketches and writes it while the voice teaches. What you circled, or a picture from Wikimedia, can appear on the board too. Pause, Replay or Simpler at any time. |
+| **Guided steps** | For "how do I…" questions, it rings the next button on your real screen and says what to do. You click it; Halo looks at the screen again and works out the next step from what it sees. |
 | **Explain what you select** | Select text in any app and a small tile offers Explain or Ask… right under it. It reads the selection without touching your clipboard, and you can turn it off. Windows only for now. |
 | **A small bar, not a window** | It sits at the top of the screen, or upright on the left or right edge, and says what is happening in a few words. Halo holds on to it: its face changes with each moment and its eyes follow your mouse. |
 | **Looks only when you ask** | One screenshot when you let go of the key. Kept in memory only, never written to disk. |
@@ -83,7 +83,7 @@ sequenceDiagram
 2. **Point, if you want.** Drag a loop around anything; it stays on screen so you see what the app will look at.
 3. **Let go.** The notch says *Looking*. This is the only moment the screen is seen.
 4. **Thinking.** The model reads the screenshot and your question and picks how to answer.
-5. **Listen and watch, or act.** A lesson plays by itself on the whiteboard. Guided steps wait for you to press Next.
+5. **Listen and watch, or act.** A lesson plays by itself on the whiteboard. Guided steps wait for your click on the ringed control, then Halo takes a new screenshot and gives the next step.
 6. **Done.** Replay the lesson, ask for a simpler one, or hold the key again for a new question.
 
 ## Architecture
@@ -150,6 +150,7 @@ Read more in [docs/architecture.md](docs/architecture.md).
 
 - **Looks only when you ask.** No continuous screen watching. Screenshots stay in memory and are dropped when the answer ends.
 - **Local models.** Your screen and voice never leave your computer. Cloud models stay off until you add your own key; then only your question and the one screenshot go to that provider, and your voice is still turned into text on your computer. Keys live in the OS keychain, never in a file.
+- **Pictures from the web are optional.** For some lessons Halo looks up a photo or diagram on Wikimedia: only 2 to 4 search words (such as "plant cell diagram") are sent, never your screen or question. Set `HALO_WEB_PICTURES=false` to turn it off.
 - **Nothing is saved** after an answer ends: no history, no session files.
 - **No telemetry.**
 
@@ -165,7 +166,7 @@ Read more in [docs/architecture.md](docs/architecture.md).
 - [x] Explain / Ask tile on selected text (Windows)
 - [x] Whiteboard lessons, drawn while the voice explains
 - [x] Guided steps with a green ring on the real screen
-- [ ] Guide mode that waits for your click, checks the new screen and goes on
+- [x] Guide mode that waits for your click, checks the new screen and goes on
 - [x] Bring your own Claude, OpenAI or Gemini key, and a first-run welcome
 - [ ] Installers for Windows and macOS
 

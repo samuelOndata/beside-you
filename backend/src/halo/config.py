@@ -15,6 +15,13 @@ class Settings(BaseSettings):
     whisper_model: str = "base"
     # Load the speech model at start-up so the first spoken question is not slow.
     whisper_warm_up: bool = True
+    # Look up a photo or diagram on Wikimedia Commons for a lesson. Only 2 to 4 search words
+    # leave the computer, never the screenshot or the question. HALO_WEB_PICTURES=false to stop.
+    web_pictures: bool = True
+    # Read lessons aloud with Kokoro, a natural voice that runs on this computer. Its voice files
+    # (about 115 MB) are downloaded once into `voice_folder`. False uses the system voice.
+    natural_voice: bool = True
+    voice_folder: str = "~/.cache/halo/kokoro"
 
 
 settings = Settings()

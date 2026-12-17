@@ -1,4 +1,4 @@
-// TypeScript mirror of /protocol/messages.schema.json (version 0.6.0).
+// TypeScript mirror of /protocol/messages.schema.json (version 0.7.0).
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type Point = [number, number];
@@ -36,8 +36,12 @@ export type AskMessage = {
   pointer?: Point | null;
   /** base64 WAV of a spoken question; `question` may then be empty. */
   audio?: string | null;
+  /** While guiding: the steps already done. The answer is then only the next step. */
+  done?: string[] | null;
 };
 export type CancelMessage = { type: "cancel"; id: string };
+export type SpeakMessage = { type: "speak"; id: string; text: string; language?: string | null };
+export type ClientMessage = AskMessage | CancelMessage | SpeakMessage | UseProviderMessage | { type: "ping" };
 /** Who answers from now on; the key comes from the OS keychain and is kept in memory only. */
 export type UseProviderMessage = {
   type: "provider";
@@ -47,7 +51,6 @@ export type UseProviderMessage = {
   /** Also try the key once, so settings can say whether it works. */
   check?: boolean;
 };
-export type ClientMessage = AskMessage | CancelMessage | UseProviderMessage | { type: "ping" };
 /** The reply to `provider`. When ok is false the previous provider stays in use. */
 export type ProviderMessage = { type: "provider"; name: string; ok: boolean; model?: string; message?: string };
 
@@ -58,6 +61,7 @@ export type ServerMessage =
   | { type: "state"; id: string; state: "thinking" }
   | AnswerMessage
   | { type: "cancelled"; id: string }
+  | { type: "speech"; id: string; audio: string | null }
   | { type: "error"; id: string; message: string }
   | ProviderMessage
   | { type: "pong" };

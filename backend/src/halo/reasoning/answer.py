@@ -19,6 +19,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from halo.reasoning.choose import choose_layout, kind_of_question
 from halo.reasoning.layout import Item, Plan, compose
 from halo.reasoning.maths import plain_maths
 from halo.reasoning.shapes import BOARD_H, BOARD_W, COLOURS, SHAPE_KINDS, TITLE_BAND, Shape
@@ -158,6 +159,7 @@ def _lesson(
             "layout": {"type": "string", "enum": layouts},
             **needs,
             "picture": _BOX_1000,
+            "search": _TEXT,
             "steps": _steps({"items": items}, steps),
         },
         "required": ["mode", "title", "layout", *needs, "steps"],
@@ -166,11 +168,37 @@ def _lesson(
 
 # The model never gives positions on the whiteboard: it names a kind of drawing and its items,
 # and `layout` places them.
+# A calculation: each item is one line of working, its note what was done to get there; a
+# function to plot goes in "graph".
+_WORKING = _lesson(["working"], {}, {"note": _TEXT}, 2, 1)
+_WORKING["properties"].update(formula=_TEXT, graph=_TEXT)
+
+# Guiding, one step at a time: the next control to click, or "finished" with no target.
+NEXT_STEP_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "mode": {"type": "string", "enum": ["guide"]},
+        "finished": {"type": "boolean"},
+        "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+                "type": "object",
+                "properties": {"say": _TEXT, "target": _BOX_1000},
+                "required": ["say"],
+            },
+        },
+    },
+    "required": ["mode", "finished", "steps"],
+}
+
 RAW_ANSWER_SCHEMA: dict[str, Any] = {
     "anyOf": [
         _lesson(["steps", "fix", "timeline", "cycle"], {}, {}, 3, 1),
         _lesson(["idea"], {"topic": _TEXT}, {}, 2, 2),
         _lesson(["formula"], {"formula": _TEXT}, {}, 2, 1),
+        _WORKING,
         _lesson(
             ["comparison"],
             {"sides": {"type": "array", "items": _TEXT, "minItems": 2, "maxItems": 2}},
@@ -195,6 +223,17 @@ RAW_ANSWER_SCHEMA: dict[str, Any] = {
         },
     ]
 }
+
+# Questions that can only be taught, never clicked through ("solve...", "what is..."): small
+# models sometimes answer "solve" with guide steps, so they are not offered guiding at all.
+EXPLAIN_ONLY_SCHEMA: dict[str, Any] = {"anyOf": RAW_ANSWER_SCHEMA["anyOf"][:-1]}
+TEACH_ONLY = ("working", "idea", "comparison", "timeline", "cycle")
+
+
+def schema_for(question: str) -> dict[str, Any]:
+    """The answer format to ask for: lessons only, when the question is plainly about learning."""
+    return EXPLAIN_ONLY_SCHEMA if kind_of_question(question) in TEACH_ONLY else RAW_ANSWER_SCHEMA
+
 
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL)
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
@@ -269,14 +308,33 @@ def _plan(data: dict[str, Any], raw_steps: list[dict[str, Any]]) -> Plan:
         topic=_short(data.get("topic"), 40) or title,
         sides=(_short(left, 30), _short(right, 30)),
         chart="line" if data.get("chart") == "line" else "bar",
+        graph=_short(data.get("graph"), 60),
     )
 
 
-def parse_answer(text: str, screenshot: bytes | None = None, focus: Box | None = None) -> Answer:
+def web_search_words(text: str) -> str:
+    """The few words the model gave to look up a picture on the web, if any."""
+    try:
+        data = _extract_json(text)
+    except AnswerParseError:
+        return ""
+    if data.get("mode") == "guide":
+        return ""
+    return _short(data.get("search"), 60)
+
+
+def parse_answer(
+    text: str,
+    screenshot: bytes | None = None,
+    focus: Box | None = None,
+    question: str = "",
+    web_picture: tuple[str, float] | None = None,
+) -> Answer:
     """Turn raw model output (0-1000 boxes) into a validated Answer (fraction boxes).
 
     With the screenshot, the lesson can show a piece of it: what the user circled (`focus`),
-    or else the part the model picked.
+    or else a picture found on the web, or else the part the model picked. The question
+    decides the kind of drawing when its words say what it asks for.
     """
     data = _extract_json(text)
     mode = str(data.get("mode", "")).strip().lower()
@@ -313,7 +371,8 @@ def parse_answer(text: str, screenshot: bytes | None = None, focus: Box | None =
     if any(isinstance(raw, dict) and raw.get("items") for raw in raw_steps):
         kept = [raw for raw in raw_steps if isinstance(raw, dict)]
         plan = _plan(data, kept)
-        region = focus or _box_or_none(data.get("picture"))
+        choose_layout(question, plan)
+        region = focus or (None if web_picture else _box_or_none(data.get("picture")))
         crop = (
             crop_picture(screenshot, region, ring=focus is not None)
             if screenshot and region
@@ -321,11 +380,16 @@ def parse_answer(text: str, screenshot: bytes | None = None, focus: Box | None =
         )
         if crop:
             plan.picture, plan.picture_ratio = crop
+        elif web_picture:
+            plan.picture, plan.picture_ratio = web_picture
+            plan.picture_label = "From the web"
         for step, shapes in zip(steps, compose(plan, len(steps)), strict=False):
             step.draw = shapes
     else:  # a model that placed its own shapes
         drop_repeats(steps)
         fit_drawing(steps)
+    if mode == "guide" and data.get("finished") is True:
+        steps = [Step(say=steps[0].say)]  # nothing left to click
     title = str(data.get("title") or "").strip()[:60]
     return Answer(mode=mode, steps=steps, title=title)  # type: ignore[arg-type]
 

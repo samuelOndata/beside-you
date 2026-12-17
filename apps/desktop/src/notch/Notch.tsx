@@ -15,6 +15,8 @@ import {
   initialState,
   isBusy,
   isLastStep,
+  isGuide,
+  waitsForClick,
   reduce,
   statusText,
   composeQuestion,
@@ -33,7 +35,7 @@ import { SettingsPopover, type SettingsView } from "./SettingsPopover";
 import { Welcome } from "./Welcome";
 import { Mascot } from "./Mascot";
 import { isTucked, moodFor, type Flash } from "../lib/mascot";
-import { pauseSpeaking, resumeSpeaking, speak, stopSpeaking } from "../lib/speech";
+import { pauseSpeaking, prepareSpeech, resumeSpeaking, setNaturalVoice, speak, stopSpeaking } from "../lib/speech";
 
 type Capture = { image: string; pointer: Point | null };
 
@@ -97,16 +99,19 @@ export function Notch() {
   }, []);
 
   // Backend connection. On every (re)connect the backend is told who answers, with the key.
+  // Sentences in Halo's natural voice come back as `speech`.
   const providerReply = useRef<((reply: ProviderMessage | null) => void) | null>(null);
   useEffect(() => {
+    const waiting = new Map<string, (audio: string | null) => void>();
     const c = new BackendClient(
       (message: ServerMessage) => {
-        if (message.type === "provider") {
+        if (message.type === "speech") {
+          waiting.get(message.id)?.(message.audio);
+          waiting.delete(message.id);
+        } else if (message.type === "provider") {
           providerReply.current?.(message);
           providerReply.current = null;
-          return;
-        }
-        dispatch({ type: "server", message });
+        } else dispatch({ type: "server", message });
       },
       (connected) => {
         dispatch({ type: "connected", connected });
@@ -114,7 +119,18 @@ export function Notch() {
       },
     );
     client.current = c;
-    return () => c.close();
+    setNaturalVoice(
+      (text, language) =>
+        new Promise((resolve) => {
+          const id = crypto.randomUUID();
+          if (!c.send({ type: "speak", id, text, language })) return resolve(null);
+          waiting.set(id, resolve);
+        }),
+    );
+    return () => {
+      setNaturalVoice(null);
+      c.close();
+    };
   }, []);
 
   /** Send the chosen provider to the backend; with `check`, also try its key. Null if offline. */
@@ -207,6 +223,13 @@ export function Notch() {
       })
       .catch((e) => dispatch({ type: "captureFailed", message: String(e) }));
   }, [state.phase]);
+
+  // Get every sentence of a new answer ready in the natural voice while the first is said.
+  useEffect(() => {
+    if (state.phase === "answer" && state.answer && settings.read_aloud) {
+      prepareSpeech(state.answer.steps.map((s) => s.say), state.language);
+    }
+  }, [state.answer?.id, settings.read_aloud]);
 
   // Guiding: read each step aloud as it comes up; the user moves on with Next.
   const step0 = currentStep(state);
@@ -340,9 +363,63 @@ export function Notch() {
 
   function next() {
     const current = stateRef.current;
+    if (waitsForClick(current)) return lookAgain();
     if (current.answer && current.step + 1 >= current.answer.steps.length) flashMood("done", 1600);
     dispatch({ type: "next" });
   }
+
+  // Guiding: once the user clicked the outlined control (or pressed "I did it"), give the app a
+  // moment to react, take a new screenshot and ask for the one next step from what it shows.
+  const looking = useRef(false);
+  function lookAgain() {
+    const current = stateRef.current;
+    if (looking.current || !waitsForClick(current) || !current.asked) return;
+    looking.current = true;
+    const question = current.asked;
+    stopSpeaking();
+    dispatch({ type: "guideLook" });
+    const done = [...current.done, currentStep(current)?.say ?? ""];
+    window.setTimeout(() => {
+      if (stateRef.current.phase !== "thinking" || stateRef.current.askId) {
+        looking.current = false;
+        return;
+      }
+      invoke<Capture>("capture_screen")
+        .then(({ image }) => {
+          const live = stateRef.current;
+          if (live.phase !== "thinking" || live.askId) return;
+          const askId = crypto.randomUUID();
+          const sent = client.current?.send({ type: "ask", id: askId, question, image, done });
+          if (sent) dispatch({ type: "guideAsked", askId, image });
+          else dispatch({ type: "captureFailed", message: "Lost the connection to the backend." });
+        })
+        .catch((e) => dispatch({ type: "captureFailed", message: String(e) }))
+        .finally(() => (looking.current = false));
+    }, 900);
+  }
+
+  // Wait for the click on the green outline, then look again. A click on this bar itself
+  // (such as "Say it again") is not the step, so it keeps waiting.
+  useEffect(() => {
+    if (!waitsForClick(state)) return;
+    let live = true;
+    const win = getCurrentWindow();
+    const wait = (): void =>
+      void invoke<[number, number] | null>("wait_for_click")
+        .then(async (at) => {
+          if (!at || !live) return;
+          const [p, s] = await Promise.all([win.outerPosition(), win.outerSize()]);
+          const onBar = at[0] >= p.x && at[0] <= p.x + s.width && at[1] >= p.y && at[1] <= p.y + s.height;
+          if (onBar) wait();
+          else if (live) lookAgain();
+        })
+        .catch(() => {});
+    wait();
+    return () => {
+      live = false;
+      void invoke("stop_waiting_for_click").catch(() => {});
+    };
+  }, [state.phase, state.answer?.id]);
 
   function stop() {
     if (stateRef.current.phase !== "idle") flashMood("hiding", 700);
@@ -457,18 +534,18 @@ export function Notch() {
           {state.phase === "answer" && state.answer && step && (
             <>
               <div className="box-head">
-                <span>
-                  Step {state.step + 1} of {state.answer.steps.length}
-                </span>
-                <span className="progress">
-                  {state.answer.steps.map((_, i) => (
-                    <i key={i} className={i <= state.step ? "on" : ""} />
-                  ))}
-                </span>
+                <span>{waitsForClick(state) ? `Step ${state.done.length + 1}` : state.done.length ? "All done" : `Step ${state.step + 1} of ${state.answer.steps.length}`}</span>
+                {!isGuide(state) && (
+                  <span className="progress">
+                    {state.answer.steps.map((_, i) => (
+                      <i key={i} className={i <= state.step ? "on" : ""} />
+                    ))}
+                  </span>
+                )}
                 <span className="spacer" />
                 <EscChip onClick={stop} />
               </div>
-              {state.step === 0 && state.asked && <p className="you-asked">You asked: “{state.asked}”</p>}
+              {state.step === 0 && !state.done.length && state.asked && <p className="you-asked">You asked: “{state.asked}”</p>}
               <p className="main-line">{step.say}</p>
               {helperText(state) && <p className="helper">{helperText(state)}</p>}
               {state.showAll && (
@@ -482,7 +559,7 @@ export function Notch() {
               )}
               <div className="actions">
                 <button className="primary" onClick={next} autoFocus>
-                  {isLastStep(state) ? "Done" : "Next step →"}
+                  {waitsForClick(state) ? "I did it →" : isLastStep(state) ? "Done" : "Next step →"}
                 </button>
                 {state.answer.steps.length > 1 && (
                   <button className="text-link" onClick={() => dispatch({ type: "toggleAll" })}>

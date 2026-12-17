@@ -418,6 +418,44 @@ fn mouse_held() -> bool {
     false
 }
 
+/// Bumped to stop a `wait_for_click` that is no longer wanted.
+static CLICK_WAIT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// While guiding: wait until the user clicks anywhere (pressed and let go), so the next step
+/// can be worked out from what the screen shows after that click. Gives where the mouse was
+/// let go, in physical pixels, or nothing when called off. It only reads whether the button
+/// is down; the click itself goes to the app as usual.
+#[tauri::command]
+async fn wait_for_click(app: AppHandle) -> Option<(f64, f64)> {
+    use std::sync::atomic::Ordering;
+    let token = CLICK_WAIT.fetch_add(1, Ordering::SeqCst) + 1;
+    tauri::async_runtime::spawn_blocking(move || {
+        let wanted = || CLICK_WAIT.load(Ordering::SeqCst) == token;
+        let wait_for = |down: bool| {
+            while mouse_held() != down {
+                if !wanted() {
+                    return false;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(15));
+            }
+            true
+        };
+        // A button already held (such as the click that asked) does not count.
+        if wait_for(false) && wait_for(true) && wait_for(false) && wanted() {
+            app.cursor_position().ok().map(|p| (p.x, p.y))
+        } else {
+            None
+        }
+    })
+    .await
+    .unwrap_or(None)
+}
+
+#[tauri::command]
+fn stop_waiting_for_click() {
+    CLICK_WAIT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+}
+
 /// Remember where the mouse is for as long as the bar is dragged. Windows pushes a bar that is
 /// let go above the screen back down, so its own position does not tell that it left.
 fn follow_drag(app: AppHandle) {
@@ -689,6 +727,8 @@ fn main() {
             tile_choose,
             hide_tile,
             backend_up,
+            wait_for_click,
+            stop_waiting_for_click,
             keys::api_keys,
             keys::set_api_key,
             keys::set_provider,

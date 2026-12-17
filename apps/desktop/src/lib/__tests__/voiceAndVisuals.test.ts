@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { board, initialState, isLesson, marks, readingTime, reduce, simplerQuestion, type Action, type NotchState } from "../notchState";
-import { pickVoice } from "../speech";
+import { pickVoice, sentences } from "../speech";
 import { penSlots, penTime, piecesOf, speakingTime } from "../board";
 import type { AnswerMessage } from "../protocol";
 
@@ -86,7 +86,18 @@ describe("guiding through a task", () => {
     const s = answered({ mode: "guide", steps: [{ say: "a", target: box(0.2) }, { say: "b", target: box(0.6) }] });
     expect(isLesson(s)).toBe(false);
     expect(board(s)).toBeNull();
-    expect(marks(run([{ type: "next" }], s))).toEqual([{ n: 2, box: box(0.6), current: true }]);
+    expect(marks(s)).toEqual([{ n: 1, box: box(0.2), current: true }]);
+    const looked = run([{ type: "guideLook" }, { type: "guideAsked", askId: "b", image: "P" }], s);
+    const second = run([{ type: "server", message: { type: "answer", id: "b", mode: "guide", steps: [{ say: "b", target: box(0.6) }] } }], looked);
+    expect(marks(second)).toEqual([{ n: 2, box: box(0.6), current: true }]);
+  });
+});
+
+describe("speaking in sentences", () => {
+  it("splits on full stops, questions and exclamations, and keeps the last bit", () => {
+    expect(sentences("Ever noticed leaves? They eat light! That's it. And more")).toEqual([
+      "Ever noticed leaves?", "They eat light!", "That's it.", "And more",
+    ]);
   });
 });
 
