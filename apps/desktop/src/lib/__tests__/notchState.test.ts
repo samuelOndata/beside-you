@@ -4,8 +4,9 @@ import {
   helperText,
   initialState,
   isBusy,
-  isLastStep,
+  MAX_GUIDE_STEPS,
   reduce,
+  waitsForClick,
   statusText,
   type Action,
   type NotchState,
@@ -118,16 +119,36 @@ describe("one step at a time", () => {
     expect(helperText(s)).toMatch(/Click it/);
   });
 
-  it("Next moves forward, then closes after the last step", () => {
-    let s = run([{ type: "next" }], answered());
-    expect(s.step).toBe(1);
-    expect(helperText(s)).toMatch(/number 2/);
-    s = run([{ type: "next" }], s);
-    expect(isLastStep(s)).toBe(true);
-    expect(currentBox(s)).toBeNull();
-    expect(helperText(s)).toBeNull();
-    s = run([{ type: "next" }], s);
-    expect(s.phase).toBe("idle");
+  it("shows one step, waits for the click, then asks again from a new screenshot", () => {
+    let s = answered();
+    expect(s.answer?.steps).toHaveLength(1); // the rest is worked out after each click
+    expect(waitsForClick(s)).toBe(true);
+    s = run([{ type: "guideLook" }], s);
+    expect(s.phase).toBe("thinking");
+    expect(s.done).toEqual(["Open the Insert tab."]);
+    expect(statusText(s)).toMatch(/screen again/);
+    expect(currentBox(s)).toBeNull(); // the outline is gone before the new screenshot
+    s = run([{ type: "guideAsked", askId: "g2", image: "PNG2" }], s);
+    expect(s.askId).toBe("g2");
+    const nextStep = { ...guide, id: "g2", steps: [{ say: "Pick Table.", target: { x: 0.2, y: 0.1, w: 0.05, h: 0.03 } }] };
+    s = run([{ type: "server", message: nextStep }], s);
+    expect(s.phase).toBe("answer");
+    expect(s.answer?.steps[0].say).toBe("Pick Table.");
+    const finished = { ...guide, id: "g3", steps: [{ say: "All done!" }] };
+    s = run([{ type: "guideLook" }, { type: "guideAsked", askId: "g3", image: "P3" }, { type: "server", message: finished }], s);
+    expect(s.done).toHaveLength(2);
+    expect(waitsForClick(s)).toBe(false);
+    expect(run([{ type: "next" }], s).phase).toBe("idle");
+  });
+
+  it("stops after too many steps", () => {
+    const s = { ...answered(), done: Array(MAX_GUIDE_STEPS - 1).fill("x") };
+    expect(run([{ type: "guideLook" }], s).phase).toBe("idle");
+  });
+
+  it("a new question starts the list of done steps again", () => {
+    const s = run([{ type: "guideLook" }], answered());
+    expect(run([{ type: "submit", askId: "z", asked: "q" }], { ...s, phase: "typing", image: "P" }).done).toEqual([]);
   });
 
   it("Show all steps toggles the list", () => {

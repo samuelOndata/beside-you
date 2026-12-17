@@ -27,6 +27,7 @@ from halo.providers.base import VisionRequest
 from halo.reasoning.answer import Answer, AnswerParseError, Box
 from halo.vision.markup import BadImage, prepare_screenshots
 from halo.voice.stt import VoiceUnavailable, transcriber
+from halo.voice.tts import speaker
 
 log = logging.getLogger("halo")
 
@@ -47,12 +48,14 @@ def default_provider() -> AnswerProvider:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.whisper_warm_up:
         threading.Thread(target=app.state.transcriber.warm_up, daemon=True).start()
+    threading.Thread(target=app.state.speaker.warm_up, daemon=True).start()
     yield
 
 
 app = FastAPI(title="Halo", version=__version__, lifespan=lifespan)
 app.state.provider_factory = default_provider  # tests swap this out
 app.state.transcriber = transcriber
+app.state.speaker = speaker
 
 
 class Ask(BaseModel):
@@ -63,6 +66,7 @@ class Ask(BaseModel):
     loop: list[tuple[float, float]] | None = None
     pointer: tuple[float, float] | None = None
     audio: str | None = Field(default=None, max_length=8_000_000)  # base64 WAV, about 60 s max
+    done: list[str] | None = Field(default=None, max_length=20)  # guiding: steps already done
 
     @model_validator(mode="after")
     def _needs_words(self) -> Ask:
@@ -123,6 +127,7 @@ async def handle_ask(socket: WebSocket, ask: Ask, provider: AnswerProvider) -> N
             circled=bool(ask.loop),
             pointer=ask.pointer,
             focus=Box.around(ask.loop) if ask.loop else None,
+            done=[d[:400] for d in ask.done] if ask.done is not None else None,
         )
         answer = await provider.answer(request)
     except asyncio.CancelledError:
@@ -135,6 +140,15 @@ async def handle_ask(socket: WebSocket, ask: Ask, provider: AnswerProvider) -> N
         )
         return
     await socket.send_json(answer_payload(ask.id, answer))
+
+
+async def speak(socket: WebSocket, message: dict[str, Any]) -> None:
+    """One sentence in Halo's natural voice; `audio` is null when the app should use its own."""
+    text = str(message.get("text") or "")
+    language = message.get("language")
+    audio = await app.state.speaker.say(text, language if isinstance(language, str) else None)
+    with contextlib.suppress(RuntimeError, WebSocketDisconnect):
+        await socket.send_json({"type": "speech", "id": str(message.get("id", "")), "audio": audio})
 
 
 @app.get("/health")
@@ -175,6 +189,9 @@ async def ws(socket: WebSocket) -> None:
                     )
                     continue
                 current = asyncio.create_task(handle_ask(socket, ask, provider))
+            elif kind == "speak":
+                # Not tied to a question: sentences are said while the next answer is worked out.
+                asyncio.create_task(speak(socket, message))
             elif kind == "cancel":
                 await stop_current()
                 await socket.send_json({"type": "cancelled", "id": message.get("id", "")})
