@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/samuelOndata/halo/protocol/messages.schema.json",
   "title": "Halo WebSocket messages",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "oneOf": [
     {
       "$ref": "#/$defs/ask"
@@ -12,9 +12,6 @@
     },
     {
       "$ref": "#/$defs/ping"
-    },
-    {
-      "$ref": "#/$defs/use_provider"
     },
     {
       "$ref": "#/$defs/state"
@@ -33,6 +30,15 @@
     },
     {
       "$ref": "#/$defs/pong"
+    },
+    {
+      "$ref": "#/$defs/speak"
+    },
+    {
+      "$ref": "#/$defs/speech"
+    },
+    {
+      "$ref": "#/$defs/use_provider"
     },
     {
       "$ref": "#/$defs/provider"
@@ -249,6 +255,18 @@
           ],
           "description": "base64 16-bit PCM WAV recorded while the talk key was held. Transcribed on this machine and echoed back as `heard`."
         },
+        "done": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "maxItems": 20,
+          "description": "While guiding: the steps the user has already done, in order. The answer is then the one next step, worked out from this fresh screenshot, or a step with no target once the task is finished."
+        },
         "language": {
           "type": [
             "string",
@@ -421,6 +439,60 @@
             "null"
           ],
           "description": "Spoken language code, e.g. en or fr, when known"
+        }
+      },
+      "additionalProperties": false
+    },
+    "speak": {
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "const": "speak"
+        },
+        "id": {
+          "type": "string",
+          "description": "Chosen by the app; echoed in the `speech` reply."
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "One or two sentences to say."
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Language code such as en or fr, when known."
+        }
+      },
+      "additionalProperties": false
+    },
+    "speech": {
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "audio"
+      ],
+      "properties": {
+        "type": {
+          "const": "speech"
+        },
+        "id": {
+          "type": "string"
+        },
+        "audio": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "base64 16-bit PCM WAV in Halo's natural voice, or null: then the app reads aloud with the system voice."
         }
       },
       "additionalProperties": false

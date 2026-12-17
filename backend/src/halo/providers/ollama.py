@@ -11,8 +11,16 @@ import httpx
 
 from halo.config import settings
 from halo.providers.base import VisionRequest
-from halo.reasoning.answer import RAW_ANSWER_SCHEMA, Answer, parse_answer
-from halo.reasoning.prompt import SYSTEM_PROMPT, user_prompt
+from halo.reasoning.answer import (
+    NEXT_STEP_SCHEMA,
+    Answer,
+    Step,
+    parse_answer,
+    schema_for,
+    web_search_words,
+)
+from halo.reasoning.prompt import STUCK, SYSTEM_PROMPT, is_repeat, next_step_prompt, user_prompt
+from halo.vision.web_images import find_picture
 
 
 class OllamaVision:
@@ -36,7 +44,9 @@ class OllamaVision:
         messages.append(
             {
                 "role": "user",
-                "content": user_prompt(request.question, request.circled, request.pointer),
+                "content": next_step_prompt(request.question, request.done)
+                if request.done is not None
+                else user_prompt(request.question, request.circled, request.pointer),
                 "images": [image_b64],
             }
         )
@@ -45,7 +55,9 @@ class OllamaVision:
             "messages": messages,
             "stream": stream,
             "think": False,
-            "format": RAW_ANSWER_SCHEMA,
+            "format": NEXT_STEP_SCHEMA
+            if request.done is not None
+            else schema_for(request.question),
             "options": {"temperature": 0, "num_ctx": 4096},
             "keep_alive": "10m",
         }
@@ -79,8 +91,21 @@ class OllamaVision:
         return str(body.get("message", {}).get("content", ""))
 
     async def answer(self, request: VisionRequest) -> Answer:
+        raw = await self.complete(request)
+        if request.done:
+            answer = parse_answer(raw)
+            if answer.mode == "guide" and is_repeat(answer.steps[0].say, request.done):
+                return Answer(mode="guide", steps=[Step(say=STUCK)])
+            return answer
+        # A picture from the web, unless the user circled part of their own screen.
+        words = "" if request.focus or not settings.web_pictures else web_search_words(raw)
+        web = await find_picture(self._client, words) if words else None
         return parse_answer(
-            await self.complete(request), request.clean_png or request.image_png, request.focus
+            raw,
+            request.clean_png or request.image_png,
+            request.focus,
+            question=request.question,
+            web_picture=web,
         )
 
     async def aclose(self) -> None:

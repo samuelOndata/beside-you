@@ -28,9 +28,16 @@ The desktop app starts the backend as a sidecar on `127.0.0.1:8765`.
    question and the circle's points ([protocol](../protocol)).
 4. The backend draws the circle onto the screenshot in red, downscales it and asks the vision
    provider for one JSON answer: a mode (`explain` or `guide`) and its steps. An explanation
-   names a kind of drawing and its items; `reasoning/layout.py` places them on the whiteboard.
-   Boxes are fractions (0 to 1) of the screenshot, so they survive downscaling and high-DPI.
+   names a kind of drawing and its items. `reasoning/choose.py` lets the question's own words
+   settle the kind (a "what is" gets a web of parts, a sum gets worked out line by line),
+   `reasoning/layout.py` places everything on the whiteboard, and `reasoning/graph.py` plots a
+   function without running its text as code. A lesson may name a few search words for a
+   picture, fetched from Wikimedia by `vision/web_images.py`. Boxes are fractions (0 to 1) of
+   the screenshot, so they survive downscaling and high-DPI.
 5. The app shows the answer. Esc, or holding the key again, cancels the question in flight.
+6. Guiding shows one step at a time. The app waits for the user's click (it only reads whether
+   the mouse button is down), takes a new screenshot and sends `ask` again with `done`, the
+   steps already done. The backend then asks for the one next step, or for "finished".
 
 How reliably a model picks the right mode and points at the right element is measured by
 [`backend/evals/grounding`](../backend/evals/grounding).
