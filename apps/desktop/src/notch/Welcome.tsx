@@ -1,4 +1,4 @@
-// The first-run welcome, under the bar: who Orbit is, the talk key, and where answers come from
+// The first-run welcome, under the bar: who Halo is, the talk key, and where answers come from
 // (free on this computer, or the user's own key). Three short pages; it can be skipped.
 import { useState } from "react";
 import { keycaps } from "../lib/hotkey";
@@ -26,9 +26,9 @@ export function Welcome({ settings, onChange, applyProvider, onDone }: Props) {
     <section className="card popover welcome" aria-label="Welcome to Halo">
       {page === 0 && (
         <div>
-          <h2>Hi, I'm Orbit 👋</h2>
+          <h2>Hi, I'm Halo 👋</h2>
           <p className="sub">
-            I live in Halo, up here at the edge of your screen. When something on your screen is confusing, ask me: I
+            I sit up here at the edge of your screen. When something on your screen is confusing, ask me: I
             explain it out loud, sketch it on a whiteboard, or point at where to click.
           </p>
           <p className="sub">I only look when you ask, and I never click or type for you.</p>
