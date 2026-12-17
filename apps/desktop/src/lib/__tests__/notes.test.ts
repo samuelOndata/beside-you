@@ -41,9 +41,19 @@ describe("running notes", () => {
     const one = noteFrom(lesson, null, at);
     expect(addNote(addNote([], one), one)).toHaveLength(1);
     let notes = [one];
-    for (let i = 0; i < MAX_NOTES + 5; i++) notes = addNote(notes, { ...one, id: `n${i}` });
+    for (let i = 0; i < MAX_NOTES + 5; i++) notes = addNote(notes, { ...one, id: `n${i}`, seen: [`n${i}`] });
     expect(notes).toHaveLength(MAX_NOTES);
     expect(notes.at(-1)?.id).toBe(`n${MAX_NOTES + 4}`);
+  });
+
+  it("joins the steps of one guide into one note", () => {
+    const first = noteFrom(guide, "How do I save?", at);
+    const next = noteFrom({ ...guide, id: "g2", steps: [{ say: "Then Save." }, { say: "Pick a folder." }] }, "How do I save?", at);
+    const notes = addNote(addNote([], first), next, true);
+    expect(notes).toHaveLength(1);
+    expect(notes[0].points).toEqual(["Click File.", "Then Save.", "Pick a folder."]);
+    expect(addNote(notes, next, true)).toBe(notes);
+    expect(addNote(notes, { ...next, id: "g3" })).toHaveLength(2);
   });
 
   it("writes Markdown", () => {

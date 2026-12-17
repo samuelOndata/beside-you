@@ -7,6 +7,8 @@ import type { AnswerMessage, Mode, Shape } from "./protocol";
 export type Note = {
   /** The answer's id, so the same answer is never noted twice. */
   id: string;
+  /** Every answer folded into this note (a guide gets one answer per click). */
+  seen: string[];
   at: Date;
   mode: Mode;
   /** A few words: the lesson's title, or else the question. */
@@ -40,12 +42,20 @@ export function noteFrom(answer: AnswerMessage, asked: string | null, at = new D
     }
   }
   const title = answer.title?.trim() || (asked ? shorten(asked) : points[0] ? shorten(points[0]) : t("Note"));
-  return { id: answer.id, at, mode: answer.mode, title, asked: asked?.trim() || null, points, board };
+  return { id: answer.id, seen: [answer.id], at, mode: answer.mode, title, asked: asked?.trim() || null, points, board };
 }
 
-/** Add a note unless it is already there, keeping the newest MAX_NOTES. */
-export function addNote(notes: Note[], note: Note): Note[] {
-  if (!note.points.length || notes.some((n) => n.id === note.id)) return notes;
+/**
+ * Add a note unless it is already there, keeping the newest MAX_NOTES. `continues` means it is
+ * the next step of the guide noted last, so its steps join that note instead.
+ */
+export function addNote(notes: Note[], note: Note, continues = false): Note[] {
+  if (!note.points.length || notes.some((n) => n.seen.includes(note.id))) return notes;
+  const last = notes.at(-1);
+  if (continues && last?.mode === "guide" && note.mode === "guide") {
+    const points = [...last.points, ...note.points.filter((p) => !last.points.includes(p))];
+    return [...notes.slice(0, -1), { ...last, points, seen: [...last.seen, note.id] }];
+  }
   return [...notes, note].slice(-MAX_NOTES);
 }
 

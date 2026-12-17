@@ -332,7 +332,7 @@ export function Notch() {
   // Dragged off the screen, the bar is put away and only Halo peeks in from that edge. A
   // question brings the bar back until it is over; clicking Halo brings it back for good.
   useEffect(() => {
-    if (state.phase === "answer" && state.answer) setNotes((n) => addNote(n, noteFrom(state.answer!, state.asked)));
+    if (state.phase === "answer" && state.answer) setNotes((n) => addNote(n, noteFrom(state.answer!, state.asked), state.done.length > 0));
   }, [state.phase, state.answer?.id]);
 
   const tucked = isTucked(settings.tucked, state.phase, showSettings || showNotes);
