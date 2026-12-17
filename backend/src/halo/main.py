@@ -4,6 +4,9 @@ One question at a time per connection. A new `ask` or a `cancel` stops the one i
 which is how Esc stops everything. Nothing is written to disk: the screenshot and any
 recording live only in memory for the length of the answer.
 
+The answers come from the local model unless the app sends a `provider` message with the
+user's own Claude, OpenAI or Gemini key. The key is kept in memory for this connection only.
+
 A question can be typed (`question`) or spoken (`audio`, a WAV recorded while the talk key
 was held). Spoken questions are transcribed here first and echoed back as `heard`.
 """
@@ -43,6 +46,12 @@ def default_provider() -> AnswerProvider:
     return OllamaVision()
 
 
+def cloud_provider(name: str, key: str | None, model: str | None) -> AnswerProvider:
+    from halo.providers import make_provider
+
+    return make_provider(name, key, model)  # type: ignore[no-any-return]
+
+
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.whisper_warm_up:
@@ -52,6 +61,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Halo", version=__version__, lifespan=lifespan)
 app.state.provider_factory = default_provider  # tests swap this out
+app.state.cloud_factory = cloud_provider
 app.state.transcriber = transcriber
 
 
@@ -71,7 +81,38 @@ class Ask(BaseModel):
         return self
 
 
-def friendly_error(exc: BaseException, model: str) -> str:
+class UseProvider(BaseModel):
+    """Which model answers from now on: "ollama" (local, free) or a cloud one with a key."""
+
+    type: str = "provider"
+    name: str = Field(max_length=20)
+    key: str | None = Field(default=None, max_length=400)
+    model: str | None = Field(default=None, max_length=100)
+    check: bool = False  # also try the key once, so settings can say whether it works
+
+
+def cloud_error(exc: httpx.HTTPStatusError, label: str) -> str | None:
+    code = exc.response.status_code
+    if code in (401, 403):
+        return f"{label} didn't accept your API key. Check it in Halo's settings, or switch back to the free local model."
+    if code == 402 or code == 429:
+        return f"{label} says the key has no credit left or is being used too fast. Wait a moment, or switch back to the free local model."
+    if code == 404:
+        return (
+            f"{label} doesn't know that model. Clear the model name in settings to use the default."
+        )
+    if code >= 500:
+        return f"{label} is having trouble right now. Try again in a moment."
+    return None
+
+
+def friendly_error(exc: BaseException, model: str, label: str | None = None) -> str:
+    if label and isinstance(exc, httpx.HTTPStatusError):
+        message = cloud_error(exc, label)
+        if message:
+            return message
+    if label and isinstance(exc, httpx.ConnectError):
+        return f"I can't reach {label}. Are you online?"
     if isinstance(exc, httpx.ConnectError):
         return "I can't reach Ollama. Is it running? Start the Ollama app and try again."
     if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 404:
@@ -130,11 +171,51 @@ async def handle_ask(socket: WebSocket, ask: Ask, provider: AnswerProvider) -> N
     except Exception as exc:  # noqa: BLE001 - every failure becomes a friendly message
         log.warning("ask %s failed: %r", ask.id, exc)
         model = getattr(provider, "model", settings.ollama_model)
-        await socket.send_json(
-            {"type": "error", "id": ask.id, "message": friendly_error(exc, model)}
-        )
+        message = friendly_error(exc, model, getattr(provider, "label", None))
+        await socket.send_json({"type": "error", "id": ask.id, "message": message})
         return
     await socket.send_json(answer_payload(ask.id, answer))
+
+
+async def switch_provider(
+    socket: WebSocket, message: dict[str, Any], current: AnswerProvider
+) -> AnswerProvider:
+    """Answer `provider`: build the new one, say whether it works, and keep the old on failure."""
+    try:
+        use = UseProvider.model_validate(message)
+        factory: Callable[..., AnswerProvider] = app.state.cloud_factory
+        provider = factory(use.name, use.key, use.model)
+    except (ValidationError, ValueError) as exc:
+        text = exc.errors()[0]["msg"] if isinstance(exc, ValidationError) else str(exc)
+        await socket.send_json(
+            {"type": "provider", "name": message.get("name", ""), "ok": False, "message": text}
+        )
+        return current
+    reply: dict[str, Any] = {"type": "provider", "name": use.name, "ok": True}
+    model = getattr(provider, "model", None)
+    if model:
+        reply["model"] = model
+    check = getattr(provider, "check", None)
+    if use.check and check:
+        try:
+            await check()
+        except Exception as exc:  # noqa: BLE001 - shown in settings
+            log.info("provider check for %s failed: %s", use.name, type(exc).__name__)
+            reply["ok"] = False
+            reply["message"] = friendly_error(exc, model or "", getattr(provider, "label", None))
+    if not reply["ok"]:
+        await close_provider(provider)
+        await socket.send_json(reply)
+        return current
+    await close_provider(current)
+    await socket.send_json(reply)
+    return provider
+
+
+async def close_provider(provider: AnswerProvider) -> None:
+    aclose = getattr(provider, "aclose", None)
+    if aclose:
+        await aclose()
 
 
 @app.get("/health")
@@ -175,6 +256,9 @@ async def ws(socket: WebSocket) -> None:
                     )
                     continue
                 current = asyncio.create_task(handle_ask(socket, ask, provider))
+            elif kind == "provider":
+                await stop_current()
+                provider = await switch_provider(socket, message, provider)
             elif kind == "cancel":
                 await stop_current()
                 await socket.send_json({"type": "cancelled", "id": message.get("id", "")})
@@ -188,9 +272,7 @@ async def ws(socket: WebSocket) -> None:
         pass
     finally:
         await stop_current()
-        aclose = getattr(provider, "aclose", None)
-        if aclose:
-            await aclose()
+        await close_provider(provider)
 
 
 def run() -> None:

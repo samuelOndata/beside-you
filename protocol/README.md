@@ -12,6 +12,7 @@ All boxes are fractions (0 to 1) of the screenshot: `{x, y, w, h}`.
 |---|---|
 | `ask` | `id`, `question`, `image` (base64 PNG), `loop` (optional: the user's circle as `[x, y]` points), `pointer` (optional: the mouse pointer `[x, y]`), `audio` (optional: base64 WAV of a spoken question; `question` may then be empty) |
 | `cancel` | `id`: stop that question (Esc) |
+| `provider` | `name` (`ollama`, `claude`, `openai` or `gemini`), `key` (the user's API key, from the OS keychain; kept in memory only), `model` (optional), `check` (optional: try the key once). Sent when the connection opens and when the user changes it |
 | `ping` | — |
 
 ## Backend → desktop
@@ -24,5 +25,6 @@ All boxes are fractions (0 to 1) of the screenshot: `{x, y, w, h}`.
 | `cancelled` | `id` |
 | `error` | `id`, `message` in plain words |
 | `pong` | — |
+| `provider` | `name`, `ok`, `model`, `message` (why not, when `ok` is false; the previous provider then stays in use) |
 
 A new `ask` stops the one in flight. Bump `version` in the schema on any breaking change.

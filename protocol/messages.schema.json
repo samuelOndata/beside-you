@@ -14,6 +14,9 @@
       "$ref": "#/$defs/ping"
     },
     {
+      "$ref": "#/$defs/use_provider"
+    },
+    {
       "$ref": "#/$defs/state"
     },
     {
@@ -30,6 +33,9 @@
     },
     {
       "$ref": "#/$defs/pong"
+    },
+    {
+      "$ref": "#/$defs/provider"
     }
   ],
   "$defs": {
@@ -403,6 +409,75 @@
             "null"
           ],
           "description": "Spoken language code, e.g. en or fr, when known"
+        }
+      },
+      "additionalProperties": false
+    },
+    "use_provider": {
+      "type": "object",
+      "required": [
+        "type",
+        "name"
+      ],
+      "description": "App to backend: which model answers from now on. Sent when the connection opens and whenever the user changes it. The key lives in memory only.",
+      "properties": {
+        "type": {
+          "const": "provider"
+        },
+        "name": {
+          "enum": [
+            "ollama",
+            "claude",
+            "openai",
+            "gemini"
+          ],
+          "description": "ollama is the free local model; the others use the user's own API key."
+        },
+        "key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The user's API key, read from the OS keychain by the app. Not needed for ollama."
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A model name to use instead of the provider's default."
+        },
+        "check": {
+          "type": "boolean",
+          "description": "Also try the key once with a free call, so settings can say whether it works."
+        }
+      },
+      "additionalProperties": false
+    },
+    "provider": {
+      "type": "object",
+      "required": [
+        "type",
+        "name",
+        "ok"
+      ],
+      "description": "Backend to app: the reply to `provider`. When ok is false the previous provider stays in use.",
+      "properties": {
+        "type": {
+          "const": "provider"
+        },
+        "name": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "model": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "description": "Why it did not work, in plain words."
         }
       },
       "additionalProperties": false
