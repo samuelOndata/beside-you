@@ -28,9 +28,11 @@ import {
   type NotchState,
 } from "../lib/notchState";
 import { keycaps } from "../lib/hotkey";
-import { AlertIcon, CheckIcon, EyeIcon, GearIcon, GripIcon, LoopIcon, ThinkingDots } from "./icons";
+import { AlertIcon, CheckIcon, EyeIcon, GearIcon, NotesIcon, GripIcon, LoopIcon, ThinkingDots } from "./icons";
 import { SettingsPopover, type SettingsView } from "./SettingsPopover";
 import { Welcome } from "./Welcome";
+import { NotesPanel } from "./NotesPanel";
+import { addNote, noteFrom, type Note } from "../lib/notes";
 import { Mascot } from "./Mascot";
 import { isTucked, moodFor, type Flash } from "../lib/mascot";
 import { pauseSpeaking, resumeSpeaking, speak, stopSpeaking } from "../lib/speech";
@@ -67,6 +69,9 @@ export function Notch() {
   const [settings, setSettings] = useState<SettingsView>(DEFAULT_SETTINGS);
   setLanguage(settings.language); // before anything below renders its words
   const [showSettings, setShowSettings] = useState(false);
+  // Running notes for this sitting: one per answer, in memory only.
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [showNotes, setShowNotes] = useState(false);
   const [keyError, setKeyError] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
   const client = useRef<BackendClient | null>(null);
@@ -303,7 +308,11 @@ export function Notch() {
 
   // Dragged off the screen, the bar is put away and only Halo peeks in from that edge. A
   // question brings the bar back until it is over; clicking Halo brings it back for good.
-  const tucked = isTucked(settings.tucked, state.phase, showSettings);
+  useEffect(() => {
+    if (state.phase === "answer" && state.answer) setNotes((n) => addNote(n, noteFrom(state.answer!, state.asked)));
+  }, [state.phase, state.answer?.id]);
+
+  const tucked = isTucked(settings.tucked, state.phase, showSettings || showNotes);
   const tuckedRef = useRef(tucked);
   tuckedRef.current = tucked;
 
@@ -587,6 +596,19 @@ export function Notch() {
               )}
             </span>
           )}
+          {!busy && notes.length > 0 && (
+            <button
+              className="icon-btn"
+              title={t("Notes")}
+              aria-label={t("Notes")}
+              onClick={() => {
+                setShowSettings(false);
+                setShowNotes((s) => !s);
+              }}
+            >
+              <NotesIcon />
+            </button>
+          )}
           {busy ? (
             <EscChip onClick={stop} />
           ) : (
@@ -594,7 +616,10 @@ export function Notch() {
               className="icon-btn"
               title={t("Settings")}
               aria-label={t("Settings")}
-              onClick={() => setShowSettings((s) => !s)}
+              onClick={() => {
+                setShowNotes(false);
+                setShowSettings((s) => !s);
+              }}
             >
               <GearIcon />
             </button>
@@ -633,6 +658,17 @@ export function Notch() {
             {t("Got it")}
           </button>
         </div>
+      )}
+
+      {showNotes && !busy && !showSettings && notes.length > 0 && (
+        <NotesPanel
+          notes={notes}
+          onClear={() => {
+            setNotes([]);
+            setShowNotes(false);
+          }}
+          onClose={() => setShowNotes(false)}
+        />
       )}
 
       {showSettings && !busy && (

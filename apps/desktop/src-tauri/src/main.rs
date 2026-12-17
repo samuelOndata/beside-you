@@ -9,6 +9,7 @@
 mod capture;
 mod keys;
 mod layout;
+mod notes;
 mod selection;
 mod settings;
 mod voice;
@@ -702,6 +703,7 @@ fn main() {
             keys::set_api_key,
             keys::set_provider,
             keys::provider_config,
+            notes::save_notes,
             quit
         ])
         .build(tauri::generate_context!())

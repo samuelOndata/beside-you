@@ -388,3 +388,15 @@ html[data-window="tile"] #root { padding: 8px; }
 }
 .segmented button.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .welcome-language { margin-top: 12px; }
+
+/* Running notes */
+.notes { gap: 12px; }
+.note-list { list-style: none; margin: 0; padding: 0 4px 0 0; max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.note { display: flex; flex-direction: column; gap: 4px; user-select: text; }
+.note + .note { border-top: 1px solid var(--divider); padding-top: 12px; }
+.note-head { display: flex; align-items: baseline; gap: 8px; }
+.note-title { font-size: 14px; font-weight: 600; flex: 1; }
+.note-time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.note-points { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.note-points.numbered { list-style: decimal; }
+.text-link.danger { color: var(--input-red); }

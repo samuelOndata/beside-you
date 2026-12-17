@@ -177,4 +177,22 @@ export const FR: Record<string, string> = {
   "Skip": "Passer",
   "Next": "Suivant",
   "Start": "Commencer",
+
+  // Running notes
+  "Notes": "Notes",
+  "Note": "Note",
+  "Notes from Halo": "Notes de Halo",
+  "What we went through today. Gone when Halo quits, unless you save them.":
+    "Ce que nous avons vu aujourd'hui. Effacées quand Halo se ferme, sauf si vous les enregistrez.",
+  "Guided steps": "Étapes guidées",
+  "Explanation": "Explication",
+  "On the board": "Au tableau",
+  "Save as Markdown": "Enregistrer en Markdown",
+  "Copy": "Copier",
+  "Copied as Markdown.": "Copiées en Markdown.",
+  "Couldn't copy. Try Save instead.": "Impossible de copier. Essayez plutôt Enregistrer.",
+  "Saved to {path}": "Enregistrées dans {path}",
+  "Clear": "Effacer",
+  "Clear all": "Tout effacer",
+  "Keep": "Garder",
 };
