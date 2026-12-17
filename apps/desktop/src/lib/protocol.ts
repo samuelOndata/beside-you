@@ -38,10 +38,23 @@ export type AskMessage = {
   audio?: string | null;
   /** While guiding: the steps already done. The answer is then only the next step. */
   done?: string[] | null;
+  /** "en" or "fr": the language to listen for and to answer in. */
+  language?: string | null;
 };
 export type CancelMessage = { type: "cancel"; id: string };
 export type SpeakMessage = { type: "speak"; id: string; text: string; language?: string | null };
-export type ClientMessage = AskMessage | CancelMessage | SpeakMessage | { type: "ping" };
+export type ClientMessage = AskMessage | CancelMessage | SpeakMessage | UseProviderMessage | { type: "ping" };
+/** Who answers from now on; the key comes from the OS keychain and is kept in memory only. */
+export type UseProviderMessage = {
+  type: "provider";
+  name: "ollama" | "claude" | "openai" | "gemini";
+  key?: string | null;
+  model?: string | null;
+  /** Also try the key once, so settings can say whether it works. */
+  check?: boolean;
+};
+/** The reply to `provider`. When ok is false the previous provider stays in use. */
+export type ProviderMessage = { type: "provider"; name: string; ok: boolean; model?: string; message?: string };
 
 export type AnswerMessage = { type: "answer"; id: string; mode: Mode; steps: Step[]; title?: string };
 export type HeardMessage = { type: "heard"; id: string; text: string; language?: string | null };
@@ -52,4 +65,5 @@ export type ServerMessage =
   | { type: "cancelled"; id: string }
   | { type: "speech"; id: string; audio: string | null }
   | { type: "error"; id: string; message: string }
+  | ProviderMessage
   | { type: "pong" };

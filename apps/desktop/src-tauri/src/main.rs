@@ -7,7 +7,9 @@
 //! under a circle.
 
 mod capture;
+mod keys;
 mod layout;
+mod notes;
 mod selection;
 mod settings;
 mod voice;
@@ -63,6 +65,10 @@ struct SettingsView {
     read_aloud: bool,
     selection_tile: bool,
     voice_input: bool,
+    welcome_seen: bool,
+    ai_provider: String,
+    ai_models: std::collections::BTreeMap<String, String>,
+    language: String,
 }
 
 impl SettingsView {
@@ -76,6 +82,10 @@ impl SettingsView {
             read_aloud: s.read_aloud,
             selection_tile: s.selection_tile,
             voice_input: s.voice_input,
+            welcome_seen: s.welcome_seen,
+            ai_provider: s.ai_provider.clone(),
+            ai_models: s.ai_models.clone(),
+            language: s.language.clone(),
         }
     }
 }
@@ -253,6 +263,8 @@ fn set_preferences(
     read_aloud: Option<bool>,
     selection_tile: Option<bool>,
     voice_input: Option<bool>,
+    welcome_seen: Option<bool>,
+    language: Option<String>,
 ) -> Result<SettingsView, String> {
     let mut settings = state.settings.lock().unwrap();
     if let Some(v) = tip_seen {
@@ -266,6 +278,15 @@ fn set_preferences(
     }
     if let Some(v) = voice_input {
         settings.voice_input = v;
+    }
+    if let Some(v) = welcome_seen {
+        settings.welcome_seen = v;
+    }
+    if let Some(v) = language {
+        if !settings::LANGUAGES.contains(&v.as_str()) {
+            return Err(format!("Halo doesn't speak {v} yet"));
+        }
+        settings.language = v;
     }
     save(&state, &settings)?;
     Ok(SettingsView::of(&settings))
@@ -718,6 +739,11 @@ fn main() {
             backend_up,
             wait_for_click,
             stop_waiting_for_click,
+            keys::api_keys,
+            keys::set_api_key,
+            keys::set_provider,
+            keys::provider_config,
+            notes::save_notes,
             quit
         ])
         .build(tauri::generate_context!())

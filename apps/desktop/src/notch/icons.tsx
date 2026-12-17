@@ -49,6 +49,13 @@ export const GearIcon = () => (
   </Svg>
 );
 
+export const NotesIcon = () => (
+  <Svg size={15}>
+    <path d="M7 3.5h8l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 7 20V3.5Z" />
+    <path d="M15 3.5V8h4M10 12h6M10 15.5h6" />
+  </Svg>
+);
+
 export const AlertIcon = () => (
   <Svg>
     <circle cx={12} cy={12} r={9} />

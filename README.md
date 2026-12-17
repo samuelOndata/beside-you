@@ -88,7 +88,7 @@ sequenceDiagram
 
 ## Architecture
 
-Two processes on your machine: a **Tauri desktop shell** that owns the notch, the hotkey, the transparent overlay and the whiteboard, and a **Python backend** started by the app that does speech and model calls. They talk over one WebSocket. Everything runs locally today; cloud models with your own key are planned.
+Two processes on your machine: a **Tauri desktop shell** that owns the notch, the hotkey, the transparent overlay and the whiteboard, and a **Python backend** started by the app that does speech and model calls. They talk over one WebSocket. Everything runs locally unless you add your own Claude, OpenAI or Gemini key.
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#DDF1E6','primaryTextColor':'#16171A','primaryBorderColor':'#2F7D5B','lineColor':'#5FA184','secondaryColor':'#FBF3DF','tertiaryColor':'#F4FAF6','clusterBkg':'#F4FAF6','clusterBorder':'#7CC4A4','titleColor':'#2F7D5B','edgeLabelBackground':'#F4FAF6','actorBkg':'#DDF1E6','actorBorder':'#2F7D5B','actorTextColor':'#16171A','signalColor':'#5FA184','signalTextColor':'#5FA184','sequenceNumberColor':'#16171A'}}}%%
@@ -109,7 +109,7 @@ flowchart LR
 
     subgraph Providers["Providers"]
         LOCAL[Ollama · Qwen3-VL<br/>faster-whisper]
-        CLOUD[Claude · OpenAI · Gemini<br/>your key, coming soon]
+        CLOUD[Claude · OpenAI · Gemini<br/>your own key, optional]
     end
 
     KEY --> OVL --> CAP --> WS
@@ -144,14 +144,14 @@ Read more in [docs/architecture.md](docs/architecture.md).
 | Backend | Python, FastAPI, WebSockets | MIT |
 | Local vision model | Ollama running Qwen3-VL (2B, 4B or 8B) | MIT / Apache-2.0 |
 | Speech | faster-whisper in, the system's built-in voices out | MIT |
-| Cloud models (planned, optional) | Claude, OpenAI or Gemini with your own key | Paid per use, to the provider |
+| Cloud models (optional) | Claude, OpenAI or Gemini with your own key, kept in the OS keychain | Paid per use, to the provider |
 
 ## Privacy first, by design
 
 - **Looks only when you ask.** No continuous screen watching. Screenshots stay in memory and are dropped when the answer ends.
-- **Local models.** Your screen and voice never leave your computer. When cloud providers arrive, they will be off until you add a key.
+- **Local models.** Your screen and voice never leave your computer. Cloud models stay off until you add your own key; then only your question and the one screenshot go to that provider, and your voice is still turned into text on your computer. Keys live in the OS keychain, never in a file.
 - **Pictures from the web are optional.** For some lessons Halo looks up a photo or diagram on Wikimedia: only 2 to 4 search words (such as "plant cell diagram") are sent, never your screen or question. Set `HALO_WEB_PICTURES=false` to turn it off.
-- **Nothing is saved** after an answer ends: no history, no session files.
+- **Nothing is saved** unless you ask: running notes of the answers stay in memory until Halo quits, and are written to a Markdown file only when you press Save.
 - **No telemetry.**
 
 ## Status
@@ -167,7 +167,9 @@ Read more in [docs/architecture.md](docs/architecture.md).
 - [x] Whiteboard lessons, drawn while the voice explains
 - [x] Guided steps with a green ring on the real screen
 - [x] Guide mode that waits for your click, checks the new screen and goes on
-- [ ] Bring your own Claude, OpenAI or Gemini key, and a first-run setup
+- [x] Bring your own Claude, OpenAI or Gemini key, and a first-run welcome
+- [x] English or French: Halo's words, its answers, listening and its voice
+- [x] Running notes of what each answer taught, to copy or save as Markdown
 - [ ] Installers for Windows and macOS
 
 ## Getting started

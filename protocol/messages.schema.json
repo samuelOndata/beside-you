@@ -36,6 +36,12 @@
     },
     {
       "$ref": "#/$defs/speech"
+    },
+    {
+      "$ref": "#/$defs/use_provider"
+    },
+    {
+      "$ref": "#/$defs/provider"
     }
   ],
   "$defs": {
@@ -260,6 +266,18 @@
           },
           "maxItems": 20,
           "description": "While guiding: the steps the user has already done, in order. The answer is then the one next step, worked out from this fresh screenshot, or a step with no target once the task is finished."
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "en",
+            "fr",
+            null
+          ],
+          "description": "The language the user chose: speech is listened for in it, the answer and Halo's messages are written in it."
         }
       }
     },
@@ -475,6 +493,87 @@
             "null"
           ],
           "description": "base64 16-bit PCM WAV in Halo's natural voice, or null: then the app reads aloud with the system voice."
+        }
+      },
+      "additionalProperties": false
+    },
+    "use_provider": {
+      "type": "object",
+      "required": [
+        "type",
+        "name"
+      ],
+      "description": "App to backend: which model answers from now on. Sent when the connection opens and whenever the user changes it. The key lives in memory only.",
+      "properties": {
+        "type": {
+          "const": "provider"
+        },
+        "name": {
+          "enum": [
+            "ollama",
+            "claude",
+            "openai",
+            "gemini"
+          ],
+          "description": "ollama is the free local model; the others use the user's own API key."
+        },
+        "key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The user's API key, read from the OS keychain by the app. Not needed for ollama."
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A model name to use instead of the provider's default."
+        },
+        "check": {
+          "type": "boolean",
+          "description": "Also try the key once with a free call, so settings can say whether it works."
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "en",
+            "fr",
+            null
+          ],
+          "description": "The language the user chose: speech is listened for in it, the answer and Halo's messages are written in it."
+        }
+      },
+      "additionalProperties": false
+    },
+    "provider": {
+      "type": "object",
+      "required": [
+        "type",
+        "name",
+        "ok"
+      ],
+      "description": "Backend to app: the reply to `provider`. When ok is false the previous provider stays in use.",
+      "properties": {
+        "type": {
+          "const": "provider"
+        },
+        "name": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "model": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "description": "Why it did not work, in plain words."
         }
       },
       "additionalProperties": false

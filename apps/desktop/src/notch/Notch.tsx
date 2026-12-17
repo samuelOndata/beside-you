@@ -6,7 +6,8 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { BackendClient } from "../lib/backend";
-import type { Box, Point, ServerMessage } from "../lib/protocol";
+import type { Box, Point, ProviderMessage, ServerMessage } from "../lib/protocol";
+import { providerMessage } from "../lib/providers";
 import {
   currentBox,
   currentStep,
@@ -29,11 +30,15 @@ import {
   type NotchState,
 } from "../lib/notchState";
 import { keycaps } from "../lib/hotkey";
-import { AlertIcon, CheckIcon, EyeIcon, GearIcon, GripIcon, LoopIcon, ThinkingDots } from "./icons";
+import { AlertIcon, CheckIcon, EyeIcon, GearIcon, NotesIcon, GripIcon, LoopIcon, ThinkingDots } from "./icons";
 import { SettingsPopover, type SettingsView } from "./SettingsPopover";
+import { Welcome } from "./Welcome";
+import { NotesPanel } from "./NotesPanel";
+import { addNote, noteFrom, type Note } from "../lib/notes";
 import { Mascot } from "./Mascot";
 import { isTucked, moodFor, type Flash } from "../lib/mascot";
 import { pauseSpeaking, prepareSpeech, resumeSpeaking, setNaturalVoice, speak, stopSpeaking } from "../lib/speech";
+import { getLanguage, setLanguage, t } from "../lib/i18n";
 
 type Capture = { image: string; pointer: Point | null };
 
@@ -55,12 +60,20 @@ const DEFAULT_SETTINGS: SettingsView = {
   read_aloud: true,
   selection_tile: true,
   voice_input: true,
+  welcome_seen: true,
+  ai_provider: "ollama",
+  ai_models: {},
+  language: "en",
 };
 
 export function Notch() {
   const [state, dispatch] = useReducer(reduce, initialState);
   const [settings, setSettings] = useState<SettingsView>(DEFAULT_SETTINGS);
+  setLanguage(settings.language); // before anything below renders its words
   const [showSettings, setShowSettings] = useState(false);
+  // Running notes for this sitting: one per answer, in memory only.
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [showNotes, setShowNotes] = useState(false);
   const [keyError, setKeyError] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
   const client = useRef<BackendClient | null>(null);
@@ -93,7 +106,9 @@ export function Notch() {
     return () => unlisten.forEach((p) => void p.then((off) => off()));
   }, []);
 
-  // Backend connection. Sentences in Halo's natural voice come back as `speech`.
+  // Backend connection. On every (re)connect the backend is told who answers, with the key.
+  // Sentences in Halo's natural voice come back as `speech`.
+  const providerReply = useRef<((reply: ProviderMessage | null) => void) | null>(null);
   useEffect(() => {
     const waiting = new Map<string, (audio: string | null) => void>();
     const c = new BackendClient(
@@ -101,9 +116,15 @@ export function Notch() {
         if (message.type === "speech") {
           waiting.get(message.id)?.(message.audio);
           waiting.delete(message.id);
+        } else if (message.type === "provider") {
+          providerReply.current?.(message);
+          providerReply.current = null;
         } else dispatch({ type: "server", message });
       },
-      (connected) => dispatch({ type: "connected", connected }),
+      (connected) => {
+        dispatch({ type: "connected", connected });
+        if (connected) void providerMessage().then((m) => c.send(m));
+      },
     );
     client.current = c;
     setNaturalVoice(
@@ -119,6 +140,33 @@ export function Notch() {
       c.close();
     };
   }, []);
+
+  /** Send the chosen provider to the backend; with `check`, also try its key. Null if offline. */
+  async function applyProvider(check: boolean): Promise<ProviderMessage | null> {
+    const message = await providerMessage(check);
+    providerReply.current?.(null);
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        providerReply.current = null;
+        resolve(null);
+      }, 30_000);
+      providerReply.current = (reply) => {
+        window.clearTimeout(timer);
+        resolve(reply);
+      };
+      if (!client.current?.send(message)) {
+        window.clearTimeout(timer);
+        providerReply.current = null;
+        resolve(null);
+      }
+    });
+  }
+
+  function finishWelcome() {
+    void invoke<SettingsView>("set_preferences", { welcomeSeen: true, tipSeen: true })
+      .then(setSettings)
+      .catch(() => setSettings((s) => ({ ...s, welcome_seen: true, tip_seen: true })));
+  }
 
   // Settings, the talk key, the circle and Esc, from the Rust side and the overlay.
   useEffect(() => {
@@ -170,6 +218,7 @@ export function Notch() {
           const id = crypto.randomUUID();
           const sent = client.current?.send({
             type: "ask",
+      language: getLanguage(),
             id,
             question: "",
             image,
@@ -187,7 +236,7 @@ export function Notch() {
   // Get every sentence of a new answer ready in the natural voice while the first is said.
   useEffect(() => {
     if (state.phase === "answer" && state.answer && settings.read_aloud) {
-      prepareSpeech(state.answer.steps.map((s) => s.say), state.language);
+      prepareSpeech(state.answer.steps.map((s) => s.say), getLanguage());
     }
   }, [state.answer?.id, settings.read_aloud]);
 
@@ -196,7 +245,7 @@ export function Notch() {
   const lesson = isLesson(state);
   useEffect(() => {
     if (state.phase !== "answer" || lesson || !step0 || !settings.read_aloud) return;
-    speak(step0.say, state.language);
+    speak(step0.say, getLanguage());
   }, [state.phase, state.answer?.id, state.step, settings.read_aloud]);
   useEffect(() => {
     if (state.phase !== "answer") stopSpeaking();
@@ -223,7 +272,7 @@ export function Notch() {
     const token = ++playToken.current;
     if (settings.read_aloud) {
       // A short breath between sentences, while the next shapes start drawing.
-      speak(step0.say, state.language, () => {
+      speak(step0.say, getLanguage(), () => {
         if (token === playToken.current) startStepTimer(450, token);
       });
     } else {
@@ -282,7 +331,11 @@ export function Notch() {
 
   // Dragged off the screen, the bar is put away and only Halo peeks in from that edge. A
   // question brings the bar back until it is over; clicking Halo brings it back for good.
-  const tucked = isTucked(settings.tucked, state.phase, showSettings);
+  useEffect(() => {
+    if (state.phase === "answer" && state.answer) setNotes((n) => addNote(n, noteFrom(state.answer!, state.asked), state.done.length > 0));
+  }, [state.phase, state.answer?.id]);
+
+  const tucked = isTucked(settings.tucked, state.phase, showSettings || showNotes);
   const tuckedRef = useRef(tucked);
   tuckedRef.current = tucked;
 
@@ -351,7 +404,7 @@ export function Notch() {
           const askId = crypto.randomUUID();
           const sent = client.current?.send({ type: "ask", id: askId, question, image, done });
           if (sent) dispatch({ type: "guideAsked", askId, image });
-          else dispatch({ type: "captureFailed", message: "Lost the connection to the backend." });
+          else dispatch({ type: "captureFailed", message: t("Lost the connection to the backend.") });
         })
         .catch((e) => dispatch({ type: "captureFailed", message: String(e) }))
         .finally(() => (looking.current = false));
@@ -398,6 +451,7 @@ export function Notch() {
     const askId = crypto.randomUUID();
     const sent = client.current?.send({
       type: "ask",
+      language: getLanguage(),
       id: askId,
       question: q,
       image: current.image,
@@ -415,6 +469,7 @@ export function Notch() {
     const askId = crypto.randomUUID();
     const sent = client.current?.send({
       type: "ask",
+      language: getLanguage(),
       id: askId,
       question: simplerQuestion(composeQuestion(current, current.asked)),
       image: current.image,
@@ -464,7 +519,8 @@ export function Notch() {
   }
 
   const busy = isBusy(state.phase);
-  const greeting = state.connected && !settings.tip_seen && !showSettings;
+  const welcome = state.phase === "idle" && !settings.welcome_seen && !showSettings;
+  const greeting = (welcome || (state.connected && !settings.tip_seen)) && !showSettings;
   const mood = moodFor(state, flash, greeting);
   const mascotTarget = mood === "showing" ? lookTarget : mood === "listening" || mood === "idle" ? pointer : null;
   const step = currentStep(state);
@@ -475,7 +531,7 @@ export function Notch() {
   if (tucked && settings.tucked) {
     return (
       <div ref={root} className="notch-root tucked" data-edge={settings.tucked}>
-        <button className="peek" title="Bring the bar back" aria-label="Bring the bar back" onClick={untuck}>
+        <button className="peek" title={t("Bring the bar back")} aria-label={t("Bring the bar back")} onClick={untuck}>
           <Mascot mood={mood} target={mascotTarget} origin={origin} edge={settings.tucked} />
         </button>
       </div>
@@ -493,7 +549,13 @@ export function Notch() {
           {state.phase === "answer" && state.answer && step && (
             <>
               <div className="box-head">
-                <span>{waitsForClick(state) ? `Step ${state.done.length + 1}` : state.done.length ? "All done" : `Step ${state.step + 1} of ${state.answer.steps.length}`}</span>
+                <span>
+                  {waitsForClick(state)
+                    ? t("Step {n}", { n: state.done.length + 1 })
+                    : state.done.length
+                      ? t("All done")
+                      : t("Step {n} of {total}", { n: state.step + 1, total: state.answer.steps.length })}
+                </span>
                 {!isGuide(state) && (
                   <span className="progress">
                     {state.answer.steps.map((_, i) => (
@@ -504,7 +566,9 @@ export function Notch() {
                 <span className="spacer" />
                 <EscChip onClick={stop} />
               </div>
-              {state.step === 0 && !state.done.length && state.asked && <p className="you-asked">You asked: “{state.asked}”</p>}
+              {state.step === 0 && !state.done.length && state.asked && (
+                <p className="you-asked">{t("You asked: “{q}”", { q: state.asked })}</p>
+              )}
               <p className="main-line">{step.say}</p>
               {helperText(state) && <p className="helper">{helperText(state)}</p>}
               {state.showAll && (
@@ -518,22 +582,22 @@ export function Notch() {
               )}
               <div className="actions">
                 <button className="primary" onClick={next} autoFocus>
-                  {waitsForClick(state) ? "I did it →" : isLastStep(state) ? "Done" : "Next step →"}
+                  {waitsForClick(state) ? t("I did it →") : isLastStep(state) ? t("Done") : t("Next step →")}
                 </button>
                 {state.answer.steps.length > 1 && (
                   <button className="text-link" onClick={() => dispatch({ type: "toggleAll" })}>
-                    {state.showAll ? "Hide steps" : "Show all"}
+                    {state.showAll ? t("Hide steps") : t("Show all")}
                   </button>
                 )}
                 <span className="spacer" style={{ flex: 1 }} />
                 {settings.read_aloud && (
-                  <button className="text-link" title="Say it again" onClick={() => speak(step.say, state.language)}>
-                    Repeat
+                  <button className="text-link" title={t("Say it again")} onClick={() => speak(step.say, getLanguage())}>
+                    {t("Repeat")}
                   </button>
                 )}
                 {state.asked && state.image && (
-                  <button className="text-link" title="Explain it more simply" onClick={simpler}>
-                    Simpler
+                  <button className="text-link" title={t("Explain it more simply")} onClick={simpler}>
+                    {t("Simpler")}
                   </button>
                 )}
               </div>
@@ -558,18 +622,18 @@ export function Notch() {
                   ref={input}
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
-                  placeholder={state.selection ? "What would you like to know about it?" : "Ask about your screen…"}
-                  aria-label="Your question"
+                  placeholder={state.selection ? t("What would you like to know about it?") : t("Ask about your screen…")}
+                  aria-label={t("Your question")}
                 />
                 <button className="primary" type="submit" disabled={!question.trim() || !state.connected}>
-                  Ask
+                  {t("Ask")}
                 </button>
               </form>
               {state.notice && <p className="helper notice">{state.notice}</p>}
               {state.selection ? (
                 <p className="helper quote">“{state.selection.length > 160 ? `${state.selection.slice(0, 160)}…` : state.selection}”</p>
               ) : (
-                <p className="helper">I'll use where your pointer was as a hint for "this".</p>
+                <p className="helper">{t("I'll use where your pointer was as a hint for \"this\".")}</p>
               )}
             </>
           )}
@@ -587,7 +651,7 @@ export function Notch() {
               <p className="helper">{state.error}</p>
               <div className="actions">
                 <button className="primary" onClick={stop}>
-                  Close
+                  {t("Close")}
                 </button>
               </div>
             </>
@@ -595,36 +659,52 @@ export function Notch() {
         </section>
       ) : (
         <div className={`card pill${lesson ? " lesson" : ""}`}>
-          <button className="grip" title="Drag to move, or off the screen to tuck away" aria-label="Drag to move" onMouseDown={startDrag}>
+          <button className="grip" title={t("Drag to move, or off the screen to tuck away")} aria-label={t("Drag to move")} onMouseDown={startDrag}>
             <GripIcon />
           </button>
           <PillState state={state} hotkey={settings.hotkey} voice={settings.voice_input} />
           {lesson && (
             <span className="pill-actions">
               {state.finished ? (
-                <button className="text-link" onClick={replay} title="Play the explanation again">
-                  Replay
+                <button className="text-link" onClick={replay} title={t("Play the explanation again")}>
+                  {t("Replay")}
                 </button>
               ) : (
-                <button className="text-link" onClick={togglePause} title={paused ? "Go on" : "Pause"}>
-                  {paused ? "Resume" : "Pause"}
+                <button className="text-link" onClick={togglePause} title={paused ? t("Go on") : t("Pause")}>
+                  {paused ? t("Resume") : t("Pause")}
                 </button>
               )}
               {state.asked && state.image && (
-                <button className="text-link" onClick={simpler} title="Explain it more simply">
-                  Simpler
+                <button className="text-link" onClick={simpler} title={t("Explain it more simply")}>
+                  {t("Simpler")}
                 </button>
               )}
             </span>
+          )}
+          {!busy && notes.length > 0 && (
+            <button
+              className="icon-btn"
+              title={t("Notes")}
+              aria-label={t("Notes")}
+              onClick={() => {
+                setShowSettings(false);
+                setShowNotes((s) => !s);
+              }}
+            >
+              <NotesIcon />
+            </button>
           )}
           {busy ? (
             <EscChip onClick={stop} />
           ) : (
             <button
               className="icon-btn"
-              title="Settings"
-              aria-label="Settings"
-              onClick={() => setShowSettings((s) => !s)}
+              title={t("Settings")}
+              aria-label={t("Settings")}
+              onClick={() => {
+                setShowNotes(false);
+                setShowSettings((s) => !s);
+              }}
             >
               <GearIcon />
             </button>
@@ -633,18 +713,25 @@ export function Notch() {
       )}
       </div>
 
-      {state.phase === "idle" && !state.connected && (
+      {state.phase === "idle" && !state.connected && !welcome && (
         <div className="card tip">
-          <p>Waiting for the backend to start. Make sure Ollama is running.</p>
+          <p>
+            {t("Waiting for the backend to start.")}
+            {settings.ai_provider === "ollama" ? ` ${t("Make sure Ollama is running.")}` : ""}
+          </p>
         </div>
       )}
 
-      {state.phase === "idle" && state.connected && !settings.tip_seen && !showSettings && (
+      {welcome && (
+        <Welcome settings={settings} onChange={setSettings} applyProvider={applyProvider} onDone={finishWelcome} />
+      )}
+
+      {state.phase === "idle" && state.connected && settings.welcome_seen && !settings.tip_seen && !showSettings && (
         <div className="card tip">
           <span className="state-icon red">
             <LoopIcon />
           </span>
-          <p>Want to ask about one exact thing? While you hold the keys, draw a quick loop around it.</p>
+          <p>{t("Want to ask about one exact thing? While you hold the keys, draw a quick loop around it.")}</p>
           <button
             className="text-link"
             onClick={() =>
@@ -653,9 +740,20 @@ export function Notch() {
                 .catch(() => setSettings((s) => ({ ...s, tip_seen: true })))
             }
           >
-            Got it
+            {t("Got it")}
           </button>
         </div>
+      )}
+
+      {showNotes && !busy && !showSettings && notes.length > 0 && (
+        <NotesPanel
+          notes={notes}
+          onClear={() => {
+            setNotes([]);
+            setShowNotes(false);
+          }}
+          onClose={() => setShowNotes(false)}
+        />
       )}
 
       {showSettings && !busy && (
@@ -665,6 +763,7 @@ export function Notch() {
           error={keyError}
           onError={setKeyError}
           onClose={() => setShowSettings(false)}
+          applyProvider={applyProvider}
         />
       )}
     </div>
@@ -673,7 +772,7 @@ export function Notch() {
 
 function EscChip({ onClick }: { onClick: () => void }) {
   return (
-    <button className="esc-chip" title="Stop" onClick={onClick}>
+    <button className="esc-chip" title={t("Stop")} onClick={onClick}>
       Esc
     </button>
   );
@@ -695,7 +794,7 @@ function PillState({ state, hotkey, voice }: { state: NotchState; hotkey: string
       }
       return (
         <>
-          <span className="label">Hold</span>
+          <span className="label">{t("Hold")}</span>
           <span className="keycaps">
             {keycaps(hotkey).map((k) => (
               <kbd key={k} className="keycap">
@@ -749,7 +848,7 @@ function PillState({ state, hotkey, voice }: { state: NotchState; hotkey: string
       if (state.phase === "answer" && state.answer && state.answer.mode !== "guide") {
         // What is being explained, and under it the sentence being said right now.
         const said = state.answer.steps[state.step]?.say ?? "";
-        const title = state.answer.title || "Explaining";
+        const title = state.answer.title || t("Explaining");
         return (
           <>
             <span className="state-icon accent">{state.finished ? <CheckIcon /> : <span className="speaking-dot" />}</span>

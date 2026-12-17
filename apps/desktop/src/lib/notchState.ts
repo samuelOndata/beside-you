@@ -10,6 +10,7 @@
 // Errors show a message until Esc or the next question.
 import type { AnswerMessage, Box, Point, ServerMessage, Step } from "./protocol";
 import { piecesOf, type BoardPiece } from "./board";
+import { t } from "./i18n";
 
 export type Phase = "idle" | "pointing" | "looking" | "typing" | "thinking" | "answer" | "error";
 
@@ -115,7 +116,7 @@ export function reduce(state: NotchState, action: Action): NotchState {
       if (!("id" in m) || m.id !== state.askId) return state; // stale reply
       if (m.type === "heard") {
         if (!m.text.trim()) {
-          return { ...state, phase: "typing", askId: null, notice: "I didn't catch that. Type your question instead." };
+          return { ...state, phase: "typing", askId: null, notice: t("I didn't catch that. Type your question instead.") };
         }
         return { ...state, asked: m.text, language: m.language ?? null };
       }
@@ -130,7 +131,7 @@ export function reduce(state: NotchState, action: Action): NotchState {
     }
     case "connected":
       if (!action.connected && state.phase === "thinking") {
-        return { ...state, connected: false, phase: "error", error: "Lost the connection to the backend." };
+        return { ...state, connected: false, phase: "error", error: t("Lost the connection to the backend.") };
       }
       return { ...state, connected: action.connected };
     case "next": {
@@ -166,20 +167,20 @@ export function reduce(state: NotchState, action: Action): NotchState {
 export function statusText(state: NotchState, voice = true): string {
   switch (state.phase) {
     case "idle":
-      return state.connected ? "to ask" : "Starting up…";
+      return state.connected ? t("to ask") : t("Starting up…");
     case "pointing":
-      return voice ? "Speak, or circle something, then let go" : "Circle something, then let go";
+      return voice ? t("Speak, or circle something, then let go") : t("Circle something, then let go");
     case "looking":
-      return "Looking";
+      return t("Looking");
     case "typing":
-      if (state.selection) return "Ask about the text you selected";
-      return state.loop ? "Ask about what you circled" : "What would you like to know?";
+      if (state.selection) return t("Ask about the text you selected");
+      return state.loop ? t("Ask about what you circled") : t("What would you like to know?");
     case "thinking":
-      return state.done.length ? "Looking at your screen again" : "Thinking";
+      return state.done.length ? t("Looking at your screen again") : t("Thinking");
     case "answer":
-      return "Done";
+      return t("Done");
     case "error":
-      return "Something went wrong";
+      return t("Something went wrong");
   }
 }
 
@@ -210,9 +211,9 @@ export function currentBox(state: NotchState): Box | null {
 export function helperText(state: NotchState): string | null {
   const step = currentStep(state);
   if (!step || !state.answer) return null;
-  if (step.target) return "I've outlined it in green. Click it, and I'll look at your screen again.";
-  if (step.highlight) return `Look at number ${state.step + 1} on your screen.`;
-  if (state.answer.mode === "whiteboard") return "I'm drawing it on the board.";
+  if (step.target) return t("I've outlined it in green. Click it, and I'll look at your screen again.");
+  if (step.highlight) return t("Look at number {n} on your screen.", { n: state.step + 1 });
+  if (state.answer.mode === "whiteboard") return t("I'm drawing it on the board.");
   return null;
 }
 

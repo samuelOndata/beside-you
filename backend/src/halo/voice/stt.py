@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from halo.config import settings
+from halo.language import pick
 
 log = logging.getLogger("halo.voice")
 
@@ -74,7 +75,8 @@ class Transcriber:
         except Exception as exc:  # noqa: BLE001 - warming up is best effort
             log.info("speech model not loaded: %s", exc)
 
-    def transcribe_sync(self, audio_b64: str) -> Heard:
+    def transcribe_sync(self, audio_b64: str, language: str | None = None) -> Heard:
+        """Speech to text. With a `language` ("en", "fr") it listens for that one only."""
         import numpy as np
 
         samples, rate = decode_wav(audio_b64)
@@ -86,12 +88,18 @@ class Transcriber:
         if len(audio) < 16000 * 0.3:
             return Heard("", None)
         model = self._load()
-        segments, info = model.transcribe(audio, beam_size=1, vad_filter=True, condition_on_previous_text=False)
+        segments, info = model.transcribe(
+            audio,
+            beam_size=1,
+            vad_filter=True,
+            condition_on_previous_text=False,
+            language=pick(language) if language else None,
+        )
         text = " ".join(s.text.strip() for s in segments).strip()
         return Heard(text, getattr(info, "language", None))
 
-    async def transcribe(self, audio_b64: str) -> Heard:
-        return await asyncio.to_thread(self.transcribe_sync, audio_b64)
+    async def transcribe(self, audio_b64: str, language: str | None = None) -> Heard:
+        return await asyncio.to_thread(self.transcribe_sync, audio_b64, language)
 
 
 transcriber = Transcriber()
