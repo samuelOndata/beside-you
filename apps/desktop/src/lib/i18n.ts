@@ -159,9 +159,9 @@ export const FR: Record<string, string> = {
 
   // Welcome
   "Welcome to Halo": "Bienvenue dans Halo",
-  "Hi, I'm Orbit 👋": "Bonjour, je suis Orbit 👋",
-  "I live in Halo, up here at the edge of your screen. When something on your screen is confusing, ask me: I explain it out loud, sketch it on a whiteboard, or point at where to click.":
-    "J'habite Halo, ici au bord de votre écran. Quand quelque chose vous échappe à l'écran, demandez-moi : je l'explique à voix haute, je le dessine au tableau ou je vous montre où cliquer.",
+  "Hi, I'm Halo 👋": "Bonjour, je suis Halo 👋",
+  "I sit up here at the edge of your screen. When something on your screen is confusing, ask me: I explain it out loud, sketch it on a whiteboard, or point at where to click.":
+    "Je suis ici, au bord de votre écran. Quand quelque chose vous échappe à l'écran, demandez-moi : je l'explique à voix haute, je le dessine au tableau ou je vous montre où cliquer.",
   "I only look when you ask, and I never click or type for you.":
     "Je ne regarde que quand vous me le demandez, et je ne clique ni n'écris jamais à votre place.",
   "Which language should I speak?": "Dans quelle langue dois-je parler ?",

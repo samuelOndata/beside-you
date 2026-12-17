@@ -1,4 +1,4 @@
-// The first-run welcome, under the bar: who Orbit is and which language to speak, the talk key,
+// The first-run welcome, under the bar: who Halo is and which language to speak, the talk key,
 // and where answers come from (free on this computer, or the user's own key). Three short
 // pages; it can be skipped.
 import { useState } from "react";
@@ -29,10 +29,10 @@ export function Welcome({ settings, onChange, applyProvider, onDone }: Props) {
     <section className="card popover welcome" aria-label={t("Welcome to Halo")}>
       {page === 0 && (
         <div>
-          <h2>{t("Hi, I'm Orbit 👋")}</h2>
+          <h2>{t("Hi, I'm Halo 👋")}</h2>
           <p className="sub">
             {t(
-              "I live in Halo, up here at the edge of your screen. When something on your screen is confusing, ask me: I explain it out loud, sketch it on a whiteboard, or point at where to click.",
+              "I sit up here at the edge of your screen. When something on your screen is confusing, ask me: I explain it out loud, sketch it on a whiteboard, or point at where to click.",
             )}
           </p>
           <p className="sub">{t("I only look when you ask, and I never click or type for you.")}</p>
