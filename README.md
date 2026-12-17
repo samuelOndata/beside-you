@@ -167,6 +167,7 @@ Read more in [docs/architecture.md](docs/architecture.md).
 - [x] Guided steps with a green ring on the real screen
 - [ ] Guide mode that waits for your click, checks the new screen and goes on
 - [x] Bring your own Claude, OpenAI or Gemini key, and a first-run welcome
+- [x] English or French: Halo's words, its answers, listening and its voice
 - [ ] Installers for Windows and macOS
 
 ## Getting started
