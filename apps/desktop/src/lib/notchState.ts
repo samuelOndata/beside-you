@@ -2,7 +2,9 @@
 //
 // idle → (hold key) pointing → (release) looking → typing → (Enter) thinking → answer
 // A spoken question skips typing: looking → thinking, and the backend says what it heard.
-// Guiding through a task goes one step at a time (Next). Any other answer plays by itself:
+// Guiding through a task goes one step at a time: Halo outlines one control, waits for the
+// click, looks at the screen again and works out the next step from what it sees then
+// ("guideLook", then "guideAsked"). Any other answer plays by itself:
 // the voice talks while the whiteboard draws, step after step ("advance"), until finished.
 // In the answer, the user moves one step at a time. Esc from anywhere goes back to idle.
 // Errors show a message until Esc or the next question.
@@ -37,6 +39,8 @@ export type NotchState = {
   replay: number;
   showAll: boolean;
   error: string | null;
+  /** While guiding: what the user has done so far, sent along when asking for the next step. */
+  done: string[];
 };
 
 export type Action =
@@ -50,6 +54,8 @@ export type Action =
   | { type: "server"; message: ServerMessage }
   | { type: "connected"; connected: boolean }
   | { type: "next" }
+  | { type: "guideLook" }
+  | { type: "guideAsked"; askId: string; image: string }
   | { type: "advance" }
   | { type: "restart" }
   | { type: "toggleAll" }
@@ -73,6 +79,7 @@ export const initialState: NotchState = {
   replay: 0,
   showAll: false,
   error: null,
+  done: [],
 };
 
 export function reduce(state: NotchState, action: Action): NotchState {
@@ -103,7 +110,7 @@ export function reduce(state: NotchState, action: Action): NotchState {
       return { ...state, phase: "error", error: action.message };
     case "submit":
       if ((state.phase !== "typing" && state.phase !== "answer") || !state.image) return state;
-      return { ...state, phase: "thinking", askId: action.askId, asked: action.asked, notice: null };
+      return { ...state, phase: "thinking", askId: action.askId, asked: action.asked, notice: null, done: [] };
     case "server": {
       const m = action.message;
       if (!("id" in m) || m.id !== state.askId) return state; // stale reply
@@ -114,7 +121,11 @@ export function reduce(state: NotchState, action: Action): NotchState {
         return { ...state, asked: m.text, language: m.language ?? null };
       }
       // The screenshot is kept (in memory) until the answer is closed, for "Simpler".
-      if (m.type === "answer") return { ...state, phase: "answer", answer: m, step: 0, showAll: false, finished: false };
+      if (m.type === "answer") {
+        // Guiding shows one step; the next is worked out after the click, from a new screenshot.
+        const answer = m.mode === "guide" ? { ...m, steps: m.steps.slice(0, 1) } : m;
+        return { ...state, phase: "answer", answer, step: 0, showAll: false, finished: false };
+      }
       if (m.type === "error") return { ...state, phase: "error", error: m.message, image: null };
       return state;
     }
@@ -128,6 +139,16 @@ export function reduce(state: NotchState, action: Action): NotchState {
       if (state.step + 1 >= state.answer.steps.length) return { ...initialState, connected: state.connected };
       return { ...state, step: state.step + 1 };
     }
+    case "guideLook": {
+      // The step on screen is done: note it and look again. Enough steps, and it stops.
+      const step = currentStep(state);
+      if (!isGuide(state) || !step?.target) return state;
+      const done = [...state.done, step.say];
+      if (done.length >= MAX_GUIDE_STEPS) return { ...initialState, connected: state.connected };
+      return { ...state, phase: "thinking", askId: null, done };
+    }
+    case "guideAsked":
+      return state.phase === "thinking" && !state.askId ? { ...state, askId: action.askId, image: action.image } : state;
     case "advance": {
       if (state.phase !== "answer" || !state.answer || state.finished) return state;
       if (state.step + 1 >= state.answer.steps.length) return { ...state, finished: true };
@@ -155,7 +176,7 @@ export function statusText(state: NotchState, voice = true): string {
       if (state.selection) return t("Ask about the text you selected");
       return state.loop ? t("Ask about what you circled") : t("What would you like to know?");
     case "thinking":
-      return t("Thinking");
+      return state.done.length ? t("Looking at your screen again") : t("Thinking");
     case "answer":
       return t("Done");
     case "error":
@@ -190,7 +211,7 @@ export function currentBox(state: NotchState): Box | null {
 export function helperText(state: NotchState): string | null {
   const step = currentStep(state);
   if (!step || !state.answer) return null;
-  if (step.target) return t("I've outlined it in green. Click it when you're ready.");
+  if (step.target) return t("I've outlined it in green. Click it, and I'll look at your screen again.");
   if (step.highlight) return t("Look at number {n} on your screen.", { n: state.step + 1 });
   if (state.answer.mode === "whiteboard") return t("I'm drawing it on the board.");
   return null;
@@ -205,7 +226,7 @@ export type Mark = { n: number; box: Box; current: boolean };
  */
 export function marks(state: NotchState): Mark[] {
   const box = currentBox(state);
-  return box ? [{ n: state.step + 1, box, current: true }] : [];
+  return box ? [{ n: state.done.length + state.step + 1, box, current: true }] : [];
 }
 
 /** The whiteboard so far: every piece drawn up to the current step, its title and sentence. */
@@ -221,6 +242,14 @@ export function board(state: NotchState): Board | null {
     caption: steps[state.step]?.say ?? "",
     replay: state.replay,
   };
+}
+
+/** Guiding stops after this many steps, in case it goes round in circles. */
+export const MAX_GUIDE_STEPS = 15;
+
+/** True while guiding and the step on screen waits for a click on the green outline. */
+export function waitsForClick(state: NotchState): boolean {
+  return isGuide(state) && !!currentStep(state)?.target;
 }
 
 /** How long a step stays up when answers are not read aloud. */

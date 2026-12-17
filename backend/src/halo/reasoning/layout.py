@@ -11,6 +11,7 @@ Kinds of drawing:
 - comparison: two columns
 - chart:      bars or a line, from numbers
 - formula:    the formula on top, what its parts mean underneath
+- working:    a calculation worked out line by line, with a graph when there is a function
 - idea:       what a thing is: its name in a circle, what it is made of around it
 """
 
@@ -20,9 +21,11 @@ import math
 import re
 from dataclasses import dataclass, field
 
+from halo.reasoning.graph import BadFunction, sample
+from halo.reasoning.maths import plain_maths
 from halo.reasoning.shapes import BOARD_H, BOARD_W, TITLE_BAND, Colour, Shape
 
-LAYOUTS = ("steps", "fix", "timeline", "cycle", "comparison", "chart", "formula", "idea")
+LAYOUTS = ("steps", "fix", "working", "timeline", "cycle", "comparison", "chart", "formula", "idea")
 PALETTE: tuple[Colour, ...] = ("blue", "orange", "green", "purple", "red", "grey")
 
 # Sizes on the board. Letters are measured a little wide, so real words always fit.
@@ -54,6 +57,8 @@ class Plan:
     chart: str = "bar"
     picture: str = ""  # data URI of a piece of the user's screen
     picture_ratio: float = 1.0  # its width over its height
+    picture_label: str = "On your screen"
+    graph: str = ""  # a function of x to plot, such as "x^2 - 4"
 
 
 @dataclass
@@ -412,6 +417,102 @@ def draw_web(plan: Plan, area: Area, sketch: Sketch) -> None:
         sketch.add(item.step, spoke, *node.shapes())
 
 
+def draw_graph(expression: str, area: Area, sketch: Sketch, step: int) -> bool:
+    """Axes and the curve of a function, drawn as one stroke after the other."""
+    try:
+        points = sample(expression)
+    except BadFunction:
+        return False
+    ys = [y for _, y in points if y is not None]
+    low, high = min(*ys, 0.0), max(*ys, 0.0)
+    if high - low < 1e-9:
+        high = low + 1
+    plot = Area(area.x + 2, area.y + 2, area.w - 4, area.h - 2 * SMALL_LINE - 4)
+
+    def at(x: float, y: float) -> tuple[float, float]:
+        return plot.x + (x + 5) / 10 * plot.w, plot.y + (high - y) / (high - low) * plot.h
+
+    zx, zy = at(0, 0)
+    sketch.add(
+        step,
+        _round(Shape(kind="arrow", x=plot.x, y=zy, to_x=plot.x + plot.w, to_y=zy, color="grey")),
+        _round(Shape(kind="arrow", x=zx, y=plot.y + plot.h, to_x=zx, to_y=plot.y, color="grey")),
+    )
+    run: list[tuple[float, float]] = []
+    for x, y in [*points, (99.0, None)]:
+        if y is not None:
+            run.append(at(x, y))
+            continue
+        for (x1, y1), (x2, y2) in zip(run[::4], run[4::4], strict=False):
+            sketch.add(step, _round(Shape(kind="line", x=x1, y=y1, to_x=x2, to_y=y2, color="blue")))
+        run = []
+    name = "y = " + plain_maths(expression.split("=")[-1].strip())
+    sketch.add(
+        step,
+        _round(
+            Shape(
+                kind="label",
+                x=area.x + area.w / 2,
+                y=plot.y + plot.h + 2,
+                text=name[:30],
+                small=True,
+                center=True,
+                color="blue",
+            )
+        ),
+    )
+    return True
+
+
+def _bare(text: str) -> str:
+    return "".join(text.lower().split()).replace("−", "-")
+
+
+def draw_working(plan: Plan, area: Area, sketch: Sketch) -> None:
+    """A calculation the way it is written on paper: one line under the other, what was done on
+    the right, and the answer in a green box. A function gets its graph next to it."""
+    items = plan.items[:6]
+    if plan.graph:
+        side = Area(area.x + area.w * 0.58, area.y, area.w * 0.42, area.h)
+        if draw_graph(plan.graph, side, sketch, items[0].step if items else 0):
+            area = Area(area.x, area.y, area.w * 0.58 - 4, area.h)
+    if plan.formula:
+        items = [Item(plan.formula, "", step=items[0].step if items else 0), *items]
+    # A line of working is written once, even when the model repeats it with another note.
+    seen: set[str] = set()
+    items = [i for i in items if not (_bare(i.text) in seen or seen.add(_bare(i.text)))][:6]
+    if not items:
+        return
+    n = len(items)
+    row = min((area.h - 4) / n, 14.0)
+    y = area.y + (area.h - row * n) / 2
+    sums = area.w * (0.6 if any(i.note for i in items) else 1.0)
+    for i, item in enumerate(items):
+        last = i == n - 1 and n > 1
+        lines = wrap(item.text, sums - 6, CHAR + 0.35, 2)
+        h = len(lines) * LINE
+        top = y + (row - h) / 2
+        if last:
+            box = Shape(
+                kind="box", x=area.x, y=top - 1.6, w=sums - 2, h=h + 3.2, color="green", fill=True
+            )
+            sketch.add(item.step, _round(box))
+        work = Shape(kind="formula", x=area.x + 3, y=top, text="\n".join(lines), w=sums - 6)
+        sketch.add(item.step, _round(work))
+        if item.note and sums < area.w:
+            note = wrap(item.note, area.w - sums - 4, SMALL_CHAR, max(1, int(row // SMALL_LINE)))
+            hint = Shape(
+                kind="label",
+                x=area.x + sums + 2,
+                y=y + (row - len(note) * SMALL_LINE) / 2,
+                text="\n".join(note),
+                small=True,
+                color="grey",
+            )
+            sketch.add(item.step, _round(hint))
+        y += row
+
+
 def draw_cycle(plan: Plan, area: Area, sketch: Sketch) -> None:
     items = plan.items[:5]
     n = len(items)
@@ -637,6 +738,8 @@ def settle(plan: Plan) -> None:
         plan.layout = "idea"
     if plan.layout == "cycle" and n < 3:
         plan.layout = "steps"
+    if plan.layout == "working" and n < 2 and not plan.graph:
+        plan.layout = "formula" if plan.formula else "steps"
     if plan.layout in ("fix", "timeline") and n < 2:
         plan.layout = "steps"
     if plan.layout not in LAYOUTS or (plan.layout == "idea" and not plan.topic):
@@ -653,7 +756,9 @@ def compose(plan: Plan, steps: int) -> list[list[Shape]]:
     settle(plan)
     area = Area(6, TITLE_BAND + 4, BOARD_W - 12, BOARD_H - TITLE_BAND - 9)
     # A picture only where enough room is left beside it.
-    most = {"steps": 4, "fix": 3, "cycle": 4, "formula": 3, "idea": 3}.get(plan.layout, 0)
+    most = {"steps": 4, "fix": 3, "cycle": 4, "formula": 3, "idea": 3, "working": 0}.get(
+        plan.layout, 0
+    )
     if plan.picture and len(plan.items) <= most:
         width, height = 38.0, 38.0 / plan.picture_ratio
         if height > 46:
@@ -668,7 +773,7 @@ def compose(plan: Plan, steps: int) -> list[list[Shape]]:
                     x=area.x + width / 2,
                     y=y - 6.4,
                     w=width + 4,
-                    text="On your screen",
+                    text=plan.picture_label,
                     small=True,
                     center=True,
                 )
@@ -682,6 +787,7 @@ def compose(plan: Plan, steps: int) -> list[list[Shape]]:
         "cycle": draw_cycle,
         "comparison": draw_comparison,
         "chart": draw_chart,
+        "working": draw_working,
     }
     if plan.layout == "idea" and area.w > 100 and len(plan.items) >= 3:
         draw_web(plan, area, sketch)

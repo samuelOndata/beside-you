@@ -53,7 +53,12 @@ export const FR: Record<string, string> = {
   "Done": "Terminé",
   "Something went wrong": "Un problème est survenu",
   "Lost the connection to the backend.": "La connexion avec le moteur de Halo a été perdue.",
-  "I've outlined it in green. Click it when you're ready.": "Je l'ai entouré en vert. Cliquez dessus quand vous êtes prêt.",
+  "I've outlined it in green. Click it, and I'll look at your screen again.":
+    "Je l'ai entouré en vert. Cliquez dessus, et je regarderai à nouveau votre écran.",
+  "Looking at your screen again": "Je regarde à nouveau votre écran",
+  "Step {n}": "Étape {n}",
+  "All done": "C'est fait",
+  "I did it →": "C'est fait →",
   "Look at number {n} on your screen.": "Regardez le numéro {n} sur votre écran.",
   "I'm drawing it on the board.": "Je le dessine au tableau.",
   "I didn't catch that. Type your question instead.": "Je n'ai pas compris. Écrivez plutôt votre question.",
